@@ -10,7 +10,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/datasource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 
-	"github.com/hitechcloud-vietnam/terraform-provider-hitechcloud/client"
+	"github.com/hitechcloudvn/terraform-provider-hitechcloud/client"
 )
 
 var (

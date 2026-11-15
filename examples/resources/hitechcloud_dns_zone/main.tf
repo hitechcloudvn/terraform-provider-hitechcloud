@@ -3,7 +3,7 @@
 terraform {
   required_providers {
     hitechcloud = {
-      source = "hitechcloud-vietnam/hitechcloud"
+      source = "hitechcloudvn/hitechcloud"
     }
   }
 }

@@ -23,5 +23,5 @@ HiTechCloud User API (`https://api.hitechcloud.vn`):
 - Releases are built for `linux/amd64`, `linux/arm64`, `darwin/amd64`,
   `darwin/arm64` and `windows/amd64` with GPG-signed checksums (protocol 6.0).
 
-See [CHANGELOG.md](https://github.com/hitechcloud-vietnam/terraform-provider-hitechcloud/blob/main/CHANGELOG.md)
+See [CHANGELOG.md](https://github.com/hitechcloudvn/terraform-provider-hitechcloud/blob/main/CHANGELOG.md)
 for the full list.

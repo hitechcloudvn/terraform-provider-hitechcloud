@@ -7,8 +7,8 @@ and covers the HiTechCloud User API: compute (VMs), AI Factory (GPU instances,
 volumes, templates, clusters), DNS, domains, S3 storage, billing, account and
 portal utilities.
 
-- **Source address:** `hitechcloud-vietnam/hitechcloud`
-- **Registry namespace:** `registry.terraform.io/hitechcloud-vietnam/hitechcloud`
+- **Source address:** `hitechcloudvn/hitechcloud`
+- **Registry namespace:** `registry.terraform.io/hitechcloudvn/hitechcloud`
 - **Protocol:** Terraform Plugin Protocol 6
 
 ## Requirements
@@ -48,7 +48,7 @@ export HITECHCLOUD_ENDPOINT="https://api.hitechcloud.vn"
 terraform {
   required_providers {
     hitechcloud = {
-      source  = "hitechcloud-vietnam/hitechcloud"
+      source  = "hitechcloudvn/hitechcloud"
       version = "~> 1.0"
     }
   }
@@ -192,7 +192,7 @@ format of every resource.
 ## Building from Source
 
 ```sh
-git clone https://github.com/hitechcloud-vietnam/terraform-provider-hitechcloud.git
+git clone https://github.com/hitechcloudvn/terraform-provider-hitechcloud.git
 cd terraform-provider-hitechcloud
 make build        # build for the current platform
 make install      # install into ~/.terraform.d/plugins for local use

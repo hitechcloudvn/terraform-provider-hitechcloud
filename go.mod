@@ -1,4 +1,4 @@
-module github.com/hitechcloud-vietnam/terraform-provider-hitechcloud
+module github.com/hitechcloudvn/terraform-provider-hitechcloud
 
 go 1.26.0
 

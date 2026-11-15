@@ -10,8 +10,8 @@ build: ## Build the provider binary for the current platform
 
 .PHONY: install
 install: build ## Install the provider into the local Terraform plugin cache (dev override alternative)
-	mkdir -p ~/.terraform.d/plugins/registry.terraform.io/hitechcloud-vietnam/hitechcloud/$(VERSION)/$$(go env GOOS)_$$(go env GOARCH)
-	cp bin/$(PROVIDER_NAME) ~/.terraform.d/plugins/registry.terraform.io/hitechcloud-vietnam/hitechcloud/$(VERSION)/$$(go env GOOS)_$$(go env GOARCH)/$(PROVIDER_NAME)_v$(VERSION)
+	mkdir -p ~/.terraform.d/plugins/registry.terraform.io/hitechcloudvn/hitechcloud/$(VERSION)/$$(go env GOOS)_$$(go env GOARCH)
+	cp bin/$(PROVIDER_NAME) ~/.terraform.d/plugins/registry.terraform.io/hitechcloudvn/hitechcloud/$(VERSION)/$$(go env GOOS)_$$(go env GOARCH)/$(PROVIDER_NAME)_v$(VERSION)
 
 .PHONY: fmt
 fmt: ## Format Go source files

@@ -17,7 +17,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
 	"github.com/hashicorp/terraform-plugin-testing/plancheck"
 
-	"github.com/hitechcloud-vietnam/terraform-provider-hitechcloud/provider"
+	"github.com/hitechcloudvn/terraform-provider-hitechcloud/provider"
 )
 
 // mockDNSServer is an in-memory implementation of the tiny slice of the

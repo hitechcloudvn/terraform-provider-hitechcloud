@@ -9,7 +9,7 @@ import (
 
 	"github.com/hashicorp/terraform-plugin-framework/providerserver"
 
-	"github.com/hitechcloud-vietnam/terraform-provider-hitechcloud/provider"
+	"github.com/hitechcloudvn/terraform-provider-hitechcloud/provider"
 )
 
 // version and commit are set by the release pipeline (GoReleaser) via ldflags.
@@ -29,7 +29,7 @@ func main() {
 	}
 
 	opts := providerserver.ServeOpts{
-		Address: "registry.terraform.io/hitechcloud-vietnam/hitechcloud",
+		Address: "registry.terraform.io/hitechcloudvn/hitechcloud",
 		Debug:   debug,
 	}
 

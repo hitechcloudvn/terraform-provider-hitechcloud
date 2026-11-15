@@ -6,7 +6,7 @@ Reads a Proxmox Backup Server (PBS) service.
 terraform {
   required_providers {
     hitechcloud = {
-      source = "hitechcloud-vietnam/hitechcloud"
+      source = "hitechcloudvn/hitechcloud"
     }
   }
 }

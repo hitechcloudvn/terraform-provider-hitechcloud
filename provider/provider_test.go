@@ -8,7 +8,7 @@ import (
 
 	fwprovider "github.com/hashicorp/terraform-plugin-framework/provider"
 
-	"github.com/hitechcloud-vietnam/terraform-provider-hitechcloud/provider"
+	"github.com/hitechcloudvn/terraform-provider-hitechcloud/provider"
 )
 
 func TestProviderMetadata(t *testing.T) {

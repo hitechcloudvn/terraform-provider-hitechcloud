@@ -18,8 +18,8 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 
-	"github.com/hitechcloud-vietnam/terraform-provider-hitechcloud/client"
-	"github.com/hitechcloud-vietnam/terraform-provider-hitechcloud/resource/common"
+	"github.com/hitechcloudvn/terraform-provider-hitechcloud/client"
+	"github.com/hitechcloudvn/terraform-provider-hitechcloud/resource/common"
 )
 
 const (

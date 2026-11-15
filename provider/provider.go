@@ -19,16 +19,16 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 
-	"github.com/hitechcloud-vietnam/terraform-provider-hitechcloud/client"
-	"github.com/hitechcloud-vietnam/terraform-provider-hitechcloud/resource/vaccount"
-	"github.com/hitechcloud-vietnam/terraform-provider-hitechcloud/resource/vaifactory"
-	"github.com/hitechcloud-vietnam/terraform-provider-hitechcloud/resource/vbilling"
-	"github.com/hitechcloud-vietnam/terraform-provider-hitechcloud/resource/vdns"
-	"github.com/hitechcloud-vietnam/terraform-provider-hitechcloud/resource/vdomain"
-	"github.com/hitechcloud-vietnam/terraform-provider-hitechcloud/resource/vportal"
-	"github.com/hitechcloud-vietnam/terraform-provider-hitechcloud/resource/vserver"
-	"github.com/hitechcloud-vietnam/terraform-provider-hitechcloud/resource/vstorage"
-	"github.com/hitechcloud-vietnam/terraform-provider-hitechcloud/resource/vsupport"
+	"github.com/hitechcloudvn/terraform-provider-hitechcloud/client"
+	"github.com/hitechcloudvn/terraform-provider-hitechcloud/resource/vaccount"
+	"github.com/hitechcloudvn/terraform-provider-hitechcloud/resource/vaifactory"
+	"github.com/hitechcloudvn/terraform-provider-hitechcloud/resource/vbilling"
+	"github.com/hitechcloudvn/terraform-provider-hitechcloud/resource/vdns"
+	"github.com/hitechcloudvn/terraform-provider-hitechcloud/resource/vdomain"
+	"github.com/hitechcloudvn/terraform-provider-hitechcloud/resource/vportal"
+	"github.com/hitechcloudvn/terraform-provider-hitechcloud/resource/vserver"
+	"github.com/hitechcloudvn/terraform-provider-hitechcloud/resource/vstorage"
+	"github.com/hitechcloudvn/terraform-provider-hitechcloud/resource/vsupport"
 )
 
 // Environment variable names honoured by the provider.

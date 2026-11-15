@@ -64,7 +64,7 @@ release:
   header: |
     ## HiTechCloud Terraform Provider {{ .Version }}
 
-    See the [changelog](https://github.com/hitechcloud-vietnam/terraform-provider-hitechcloud/blob/main/CHANGELOG.md) for details.
+    See the [changelog](https://github.com/hitechcloudvn/terraform-provider-hitechcloud/blob/main/CHANGELOG.md) for details.
 
 changelog:
   # GoReleaser v2 renamed `skip` to `disable`.
