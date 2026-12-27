@@ -14,33 +14,25 @@ portal utilities.
 ## Requirements
 
 - [Terraform](https://www.terraform.io/downloads.html) >= 1.0
-- [Go](https://golang.org/doc/install) >= 1.25 (for building from source)
+- [Go](https://golang.org/doc/install) >= 1.26 (for building from source)
 
 ## Authentication
 
-The provider authenticates against the HiTechCloud User API
-(`POST /api/login?username=...&password=...`), which returns **two tokens**: an
-access `token` and a `refresh_token`. All subsequent API calls use
-`Authorization: Bearer <token>`; when the access token expires the provider
-renews it automatically with `POST /api/token?refresh_token=...` and replays
-the failed request. `POST /api/revoke` invalidates the refresh token.
+The provider uses the public HiTechCloud **User API** through the official Go
+SDK ([`hitechcloud-sdk/sdk/go/v2`](https://github.com/hitechcloudvn/hitechcloud-sdk)):
+JSON request bodies, retry on HTTP 429 (honouring `Retry-After`) and on
+transient errors of read requests, one automatic token refresh on 401.
 
-You can either log in with `username`/`password` (or `HITECHCLOUD_USERNAME` /
-`HITECHCLOUD_PASSWORD`) or supply a pre-issued token via the `token` attribute
-(or `HITECHCLOUD_TOKEN`), optionally with `refresh_token`
-(or `HITECHCLOUD_REFRESH_TOKEN`) for automatic renewal. Never hard-code
-credentials in Terraform configuration; use environment variables or a secrets
-manager.
+The recommended credential is a **personal access token** (`hbuat_...`) created
+on my.hitechcloud.vn:
 
 ```sh
-export HITECHCLOUD_USERNAME="your-username"
-export HITECHCLOUD_PASSWORD="your-password"
-# Or use a pre-issued token instead:
-# export HITECHCLOUD_TOKEN="your-api-token"
-# export HITECHCLOUD_REFRESH_TOKEN="your-refresh-token"
-# Optional: point at a non-production API endpoint
-export HITECHCLOUD_ENDPOINT="https://api.hitechcloud.vn"
+export HITECHCLOUD_TOKEN="hbuat_..."
 ```
+
+`username`/`password` (`HITECHCLOUD_USERNAME`/`HITECHCLOUD_PASSWORD`) and a
+session `token` + `refresh_token` (`HITECHCLOUD_REFRESH_TOKEN`) are still
+accepted. Never hard-code credentials in Terraform configuration.
 
 ## Provider Configuration
 
@@ -49,20 +41,40 @@ terraform {
   required_providers {
     hitechcloud = {
       source  = "hitechcloudvn/hitechcloud"
-      version = "~> 1.0"
+      version = "~> 1.3"
     }
   }
 }
 
 provider "hitechcloud" {
-  # username        = "..."            # or HITECHCLOUD_USERNAME (2-token login)
-  # password        = "..."            # or HITECHCLOUD_PASSWORD (2-token login)
-  # token           = "..."            # or HITECHCLOUD_TOKEN (pre-issued)
-  # refresh_token   = "..."            # or HITECHCLOUD_REFRESH_TOKEN (auto-renew)
-  # endpoint        = "https://api.hitechcloud.vn" # or HITECHCLOUD_ENDPOINT
-  # request_timeout = "60s"            # or HITECHCLOUD_REQUEST_TIMEOUT
+  # token           = "hbuat_..."  # or HITECHCLOUD_TOKEN
+  # base_url        = "production" # or HITECHCLOUD_API_URL; "ote" or any URL (/api is appended)
+  # ote             = true         # or HITECHCLOUD_OTE=true -> https://ote.hitechcloud.vn/api
+  # max_retries     = 3            # or HITECHCLOUD_MAX_RETRIES (0 disables retries)
+  # request_timeout = "60s"        # or HITECHCLOUD_REQUEST_TIMEOUT
+  # endpoint        = "..."        # deprecated alias of base_url (HITECHCLOUD_ENDPOINT)
 }
 ```
+
+### OTE sandbox
+
+`ote = true` points the provider at `https://ote.hitechcloud.vn/api`, which
+accepts every write (orders, payments, domain registrations, power actions)
+with a consistent simulated state and **bills nothing**. A public demo account
+exists for trying the provider: `demo@ote.hitechcloud.vn` / `ote-demo-2026`.
+See [`examples/full/ote-quickstart`](examples/full/ote-quickstart).
+
+### Money
+
+Ordering resources (`hitechcloud_service`, `hitechcloud_cloud_server`,
+`hitechcloud_dedicated_server`, `hitechcloud_gpu_server`,
+`hitechcloud_storage_service`, `hitechcloud_hosting`, `hitechcloud_license`,
+`hitechcloud_domain`, `hitechcloud_ssl_certificate`) create **real orders and
+invoices** on production. `pay_with_balance = true` pays the invoice from the
+account credit right away; otherwise the invoice waits for payment on
+my.hitechcloud.vn. The User API cannot delete a service or a domain:
+`terraform destroy` sends a **cancellation request** (domains: turns auto-renew
+off) and says so in a warning. Nothing is refunded automatically.
 
 ## Usage Example
 
@@ -86,6 +98,18 @@ resource "hitechcloud_dns_record" "www" {
 
 | Resource | Description |
 | --- | --- |
+| `hitechcloud_service` | Order any product (generic), label, billing cycle, cancel on destroy |
+| `hitechcloud_cloud_server` | Order a Cloud Server / VPS / VDS, power state, OS reinstall |
+| `hitechcloud_dedicated_server` | Order a dedicated server, power state, reinstall |
+| `hitechcloud_gpu_server` | Order a GPU server, power state |
+| `hitechcloud_storage_service` | Order S3 object storage (exposes endpoint/region) |
+| `hitechcloud_hosting` | Order web / email hosting for a domain |
+| `hitechcloud_license` | Order a software licence (exposes licence key/details) |
+| `hitechcloud_domain` | Register or transfer a domain, nameservers, registrar lock, auto-renew |
+| `hitechcloud_ssl_certificate` | Order an SSL certificate |
+| `hitechcloud_s3_access_key` | S3 access/secret key of a storage service, rotation |
+| `hitechcloud_pve_snapshot` | Snapshot of a Proxmox cloud server |
+| `hitechcloud_cloudns_record` | Record in a managed DNS (ClouDNS) zone |
 | `hitechcloud_dns_zone` | DNS zone of a hosted service |
 | `hitechcloud_dns_record` | Record inside a DNS zone |
 | `hitechcloud_domain_dns_record` | DNS record of a registered domain |
@@ -126,6 +150,15 @@ resource "hitechcloud_dns_record" "www" {
 
 | Data Source | Description |
 | --- | --- |
+| `hitechcloud_product_groups` | Service groups and product pages (from the group SDKs) |
+| `hitechcloud_group_services` | Your services in one group (compute, gpu, storage, ...) |
+| `hitechcloud_subcategories`, `hitechcloud_product` | Catalogue lookup (cycles, prices, config) |
+| `hitechcloud_order_quote` | Price quote before ordering |
+| `hitechcloud_invoice` | One invoice |
+| `hitechcloud_service_methods`, `hitechcloud_server_power` | Module routes and power state of a service |
+| `hitechcloud_license`, `hitechcloud_certificate`, `hitechcloud_ssl_products` | Licence, certificate (PEM) and SSL products |
+| `hitechcloud_s3_credentials` | S3 credentials of a storage service |
+| `hitechcloud_cloudns_zones`, `hitechcloud_cloudns_records` | Managed DNS zones and records |
 | `hitechcloud_account` | Account / billing profile |
 | `hitechcloud_contacts` | Account contacts |
 | `hitechcloud_services` | All services of the account |
@@ -201,13 +234,15 @@ make install      # install into ~/.terraform.d/plugins for local use
 ## Testing
 
 ```sh
-make test      # unit tests (client mock servers, provider schema)
-make testacc   # acceptance tests (TF_ACC=1, uses mock API servers)
+make test      # unit tests + resource tests against an in-memory mock API (needs terraform on PATH)
+make testacc   # acceptance tests, OTE sandbox ONLY (TF_ACC=1, HITECHCLOUD_TOKEN for OTE)
+make docs      # regenerate docs/ with tfplugindocs
 ```
 
-The client tests run against `httptest` mock servers — no real API access is
-required. Acceptance tests are gated behind `TF_ACC` and also use mock API
-servers, so they can run safely in CI.
+Acceptance tests live in `internal/acctest` and refuse to run against any host
+other than `ote.hitechcloud.vn`. In CI they run when the repository has the
+`HITECHCLOUD_OTE_TOKEN` or `HITECHCLOUD_OTE_USERNAME`/`HITECHCLOUD_OTE_PASSWORD`
+secrets (one login per run).
 
 ## Releasing
 
@@ -225,7 +260,9 @@ Every release ships `SHA256SUMS` plus a detached GPG signature
 repository — it is kept in the environment / secret store only. See
 [`docs/guides/release-signing.md`](docs/guides/release-signing.md) for how to
 verify releases and how to configure the `GPG_PRIVATE_KEY` / `GPG_PASSPHRASE`
-repository secrets for your own signing key.
+(or `PASSPHRASE`) repository secrets for your own signing key. Without
+`GPG_PRIVATE_KEY` the release workflow publishes unsigned archives, which the
+Terraform Registry does not accept.
 
 ## License
 

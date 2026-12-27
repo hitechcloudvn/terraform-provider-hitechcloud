@@ -8,7 +8,6 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
-	"net/url"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -66,19 +65,82 @@ func TestLoginSetsBearerToken(t *testing.T) {
 	}
 }
 
-func TestLoginTokenFallbackKeys(t *testing.T) {
+func TestLoginSendsJSONAndStoresRefresh(t *testing.T) {
+	var body map[string]any
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		_ = json.NewEncoder(w).Encode(map[string]any{"access_token": "nested", "user": map[string]any{"token": "deep"}})
+		if r.URL.Path == "/api/login" {
+			_ = json.NewDecoder(r.Body).Decode(&body)
+			_ = json.NewEncoder(w).Encode(map[string]any{"token": "jwt-1", "refresh": "rt-1"})
+			return
+		}
+		_ = json.NewEncoder(w).Encode(map[string]any{})
 	}))
 	defer srv.Close()
 
 	cli := newTestClient(t, srv)
-	res, err := cli.Login(context.Background(), "u", "p")
+	res, err := cli.Login(context.Background(), "u@example.com", "p")
 	if err != nil {
 		t.Fatalf("Login() error: %v", err)
 	}
-	if res.Token == "" {
-		t.Fatal("Login() token is empty, want fallback key resolution")
+	if res.Token != "jwt-1" || res.RefreshToken != "rt-1" {
+		t.Fatalf("Login() = %+v", res)
+	}
+	if body["username"] != "u@example.com" || body["password"] != "p" {
+		t.Fatalf("login body = %v", body)
+	}
+	if cli.RefreshTokenString() != "rt-1" {
+		t.Fatalf("refresh token not stored")
+	}
+}
+
+func TestPostSendsJSONBodyWithBooleans(t *testing.T) {
+	var body map[string]any
+	var ctype string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		ctype = r.Header.Get("Content-Type")
+		_ = json.NewDecoder(r.Body).Decode(&body)
+		_ = json.NewEncoder(w).Encode(map[string]any{"success": true})
+	}))
+	defer srv.Close()
+
+	cli := newTestClient(t, srv)
+	q := Query("switch", "false", "label", "web")
+	q.Add("ns", "a")
+	q.Add("ns", "b")
+	if err := cli.Put(context.Background(), "/api/domain/1/reglock", q, nil); err != nil {
+		t.Fatalf("Put() error: %v", err)
+	}
+	if ctype != "application/json" {
+		t.Fatalf("content type = %q", ctype)
+	}
+	if body["switch"] != false || body["label"] != "web" {
+		t.Fatalf("body = %v", body)
+	}
+	if ns, ok := body["ns"].([]any); !ok || len(ns) != 2 {
+		t.Fatalf("ns = %v", body["ns"])
+	}
+}
+
+func TestNormalizeEndpoint(t *testing.T) {
+	cases := map[string]string{
+		"":                               "https://api.hitechcloud.vn/api",
+		"ote":                            "https://ote.hitechcloud.vn/api",
+		"production":                     "https://api.hitechcloud.vn/api",
+		"https://api.hitechcloud.vn":     "https://api.hitechcloud.vn/api",
+		"https://api.hitechcloud.vn/api": "https://api.hitechcloud.vn/api",
+		"http://127.0.0.1:8080/":         "http://127.0.0.1:8080/api",
+	}
+	for in, want := range cases {
+		got, err := NormalizeEndpoint(in)
+		if err != nil || got != want {
+			t.Errorf("NormalizeEndpoint(%q) = %q, %v; want %q", in, got, err, want)
+		}
+	}
+	if _, err := NormalizeEndpoint("ftp://x"); err == nil {
+		t.Error("expected error for ftp scheme")
+	}
+	if !IsOTE("ote") || !IsOTE("https://ote.hitechcloud.vn") || IsOTE("https://api.hitechcloud.vn") {
+		t.Error("IsOTE mismatch")
 	}
 }
 
@@ -163,23 +225,41 @@ func TestDoesNotRetryPostCreates(t *testing.T) {
 	}
 }
 
-func TestRetryOnServerErrorForDelete(t *testing.T) {
+func TestDoesNotRetryWritesOnServerError(t *testing.T) {
 	var dels int32
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if atomic.AddInt32(&dels, 1) == 1 {
-			w.WriteHeader(http.StatusInternalServerError)
-			return
-		}
-		w.WriteHeader(http.StatusOK)
+		atomic.AddInt32(&dels, 1)
+		w.WriteHeader(http.StatusBadGateway)
 	}))
 	defer srv.Close()
 
 	cli := newTestClient(t, srv)
-	if err := cli.Delete(context.Background(), "/api/thing/1", nil, nil); err != nil {
-		t.Fatalf("Delete() error after retry: %v", err)
+	if err := cli.Delete(context.Background(), "/api/thing/1", nil, nil); err == nil {
+		t.Fatal("Delete() expected error")
 	}
-	if n := atomic.LoadInt32(&dels); n != 2 {
-		t.Fatalf("DELETE attempts = %d, want 2", n)
+	if n := atomic.LoadInt32(&dels); n != 1 {
+		t.Fatalf("DELETE attempts = %d, want 1 (writes are not retried on 5xx)", n)
+	}
+}
+
+func TestRetriesPostOn429(t *testing.T) {
+	var posts int32
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if atomic.AddInt32(&posts, 1) == 1 {
+			w.Header().Set("Retry-After", "0")
+			w.WriteHeader(http.StatusTooManyRequests)
+			return
+		}
+		_ = json.NewEncoder(w).Encode(map[string]any{"ok": true})
+	}))
+	defer srv.Close()
+
+	cli := newTestClient(t, srv)
+	if err := cli.Post(context.Background(), "/api/thing", nil, nil); err != nil {
+		t.Fatalf("Post() error: %v", err)
+	}
+	if n := atomic.LoadInt32(&posts); n != 2 {
+		t.Fatalf("POST attempts = %d, want 2 (429 is safe to retry)", n)
 	}
 }
 
@@ -337,10 +417,9 @@ func TestCreateDNSZoneResolvesIDByFallback(t *testing.T) {
 }
 
 func TestCreateAISendsJSONFieldsAndBools(t *testing.T) {
-	var gotQuery url.Values
+	var gotBody map[string]any
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		_ = r.ParseForm()
-		gotQuery = r.URL.Query()
+		_ = json.NewDecoder(r.Body).Decode(&gotBody)
 		_ = json.NewEncoder(w).Encode(map[string]any{"id": "i-1"})
 	}))
 	defer srv.Close()
@@ -363,17 +442,17 @@ func TestCreateAISendsJSONFieldsAndBools(t *testing.T) {
 	if id != "i-1" {
 		t.Fatalf("id = %q", id)
 	}
-	if got := gotQuery.Get("tags"); got != `["prod"]` {
-		t.Fatalf("tags query = %q", got)
+	if got := gotBody["tags"]; got != `["prod"]` {
+		t.Fatalf("tags = %v", got)
 	}
-	if got := gotQuery.Get("envs"); got != `{"KEY":"VAL"}` {
-		t.Fatalf("envs query = %q", got)
+	if got := gotBody["envs"]; got != `{"KEY":"VAL"}` {
+		t.Fatalf("envs = %v", got)
 	}
-	if got := gotQuery.Get("auto_delete"); got != "true" {
-		t.Fatalf("auto_delete query = %q", got)
+	if got := gotBody["auto_delete"]; got != true {
+		t.Fatalf("auto_delete = %v", got)
 	}
-	if got := gotQuery.Get("launch_configuration"); got != `{"cmd":"train"}` {
-		t.Fatalf("launch_configuration query = %q", got)
+	if got := gotBody["launch_configuration"]; got != `{"cmd":"train"}` {
+		t.Fatalf("launch_configuration = %v", got)
 	}
 }
 

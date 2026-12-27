@@ -4,11 +4,10 @@ package client
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
-	"io"
 	"net/http"
 	"net/url"
-	"strings"
 )
 
 // Generic lenient helpers shared by the endpoint groups below. The API ships
@@ -72,33 +71,21 @@ func (c *Client) deleteMap(ctx context.Context, path string, q url.Values) (map[
 }
 
 // GetRaw GETs path and returns the raw response body, for binary or PEM
-// downloads (certificate files, ticket attachments, ...).
+// downloads (certificate files, ticket attachments, ...). The SDK decodes
+// non-JSON bodies into {"data": "<body>"}; that string is returned as is.
 func (c *Client) GetRaw(ctx context.Context, path string, q url.Values) ([]byte, error) {
-	u := *c.baseURL
-	u.Path = strings.TrimSuffix(u.Path, "/") + path
-	if len(q) > 0 {
-		u.RawQuery = q.Encode()
-	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u.String(), nil)
+	data, err := c.SDK().Do(ctx, http.MethodGet, sdkPath(path), nil, flatten(q))
 	if err != nil {
-		return nil, fmt.Errorf("building request: %w", err)
+		return nil, convertError(err)
 	}
-	req.Header.Set("Accept", "*/*")
-	req.Header.Set("User-Agent", c.userAgent)
-	if tok := c.TokenString(); tok != "" {
-		req.Header.Set("Authorization", "Bearer "+tok)
+	if len(data) == 1 {
+		if s, ok := data["data"].(string); ok {
+			return []byte(s), nil
+		}
 	}
-	resp, err := c.http.Do(req)
+	raw, err := json.Marshal(data)
 	if err != nil {
-		return nil, fmt.Errorf("performing request: %w", err)
+		return nil, fmt.Errorf("encoding response: %w", err)
 	}
-	defer func() { _ = resp.Body.Close() }()
-	body, err := io.ReadAll(io.LimitReader(resp.Body, 32<<20))
-	if err != nil {
-		return nil, fmt.Errorf("reading response body: %w", err)
-	}
-	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		return nil, newAPIError(resp.StatusCode, body)
-	}
-	return body, nil
+	return raw, nil
 }

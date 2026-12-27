@@ -1,5 +1,5 @@
 PROVIDER_NAME := terraform-provider-hitechcloud
-VERSION ?= 1.0.0
+VERSION ?= 1.3.0
 GOFMT_FILES := $(shell find . -name '*.go' -not -path './vendor/*')
 
 default: build
@@ -30,7 +30,7 @@ lint: ## Run golangci-lint if available
 	@command -v golangci-lint >/dev/null 2>&1 && golangci-lint run ./... || echo "golangci-lint not installed, skipping"
 
 .PHONY: test
-test: ## Run unit tests (no Terraform CLI or live API required)
+test: ## Run unit + mock API tests (terraform CLI on PATH, no live API)
 	go test ./... -count=1 -timeout=10m
 
 .PHONY: test-race
@@ -38,8 +38,8 @@ test-race: ## Run unit tests with the race detector
 	go test ./... -race -count=1 -timeout=10m
 
 .PHONY: testacc
-testacc: ## Run acceptance tests against a mock API (requires terraform CLI on PATH)
-	TF_ACC=1 go test ./... -v -count=1 -timeout=30m
+testacc: ## Run acceptance tests against the OTE sandbox only (needs HITECHCLOUD_TOKEN for OTE)
+	TF_ACC=1 HITECHCLOUD_OTE=true go test ./internal/acctest/ -run TestAccOTE -v -count=1 -timeout=30m
 
 .PHONY: cover
 cover: ## Run unit tests with coverage
@@ -51,11 +51,15 @@ validate: fmtcheck vet test ## Run formatting checks, vet and unit tests
 
 .PHONY: tools
 tools: ## Install development tooling
-	go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@latest
+	go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.14.0
+
+.PHONY: docs
+docs: ## Regenerate docs/ from schemas, templates/ and examples/
+	go run github.com/hashicorp/terraform-plugin-docs/cmd/tfplugindocs@v0.25.0 generate --provider-name hitechcloud --rendered-provider-name HiTechCloud
+	terraform fmt -recursive examples
 
 .PHONY: generate
-generate: ## Regenerate provider documentation (requires tfplugindocs)
-	go generate ./...
+generate: docs
 
 .PHONY: clean
 clean: ## Remove build artifacts

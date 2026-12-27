@@ -44,6 +44,9 @@ func (c *Client) GetService(ctx context.Context, id string) (*Service, error) {
 			m, _ = AsMap(list[0])
 		}
 	}
+	if inner, ok := AsMap(First(m, "service", "account")); ok {
+		m = inner
+	}
 	if m == nil {
 		return nil, fmt.Errorf("unexpected response shape for service %s", id)
 	}
@@ -72,7 +75,7 @@ func parseService(m map[string]any) Service {
 		Label:        FirstString(m, "label", "custom_label"),
 		Domain:       FirstString(m, "domain", "domain_name", "hostname"),
 		Group:        FirstString(m, "group", "product_group", "category", "category_name"),
-		Cycle:        FirstString(m, "cycle", "billing_cycle", "period"),
+		Cycle:        FirstString(m, "billingcycle", "cycle", "billing_cycle", "period"),
 		Amount:       FirstString(m, "amount", "price", "total"),
 		NextDue:      FirstString(m, "next_due", "next_due_date", "duedate", "due_date"),
 		IP:           FirstString(m, "ip", "dedicated_ip", "ip_address"),
@@ -460,6 +463,9 @@ func (c *Client) GetCertificate(ctx context.Context, id string) (*Certificate, e
 	m, ok := AsMap(raw)
 	if !ok {
 		return nil, fmt.Errorf("unexpected response shape for certificate %s", id)
+	}
+	if inner, ok := AsMap(First(m, "certificate", "cert")); ok {
+		m = inner
 	}
 	cert := parseCertificate(m)
 	if cert.ID == "" {

@@ -40,10 +40,8 @@ jobs:
         with:
           terraform_wrapper: false
 
-      - name: Run tests (including TF_ACC against mock servers)
-        env:
-          TF_ACC: '1'
-        run: go test ./... -timeout 30m
+      - name: Run unit + mock API tests
+        run: go test ./... -count=1 -timeout 30m
 
       - name: Import GPG key
         if: env.HAS_GPG == 'true'
@@ -51,7 +49,8 @@ jobs:
         id: import_gpg
         with:
           gpg_private_key: ${{ secrets.GPG_PRIVATE_KEY }}
-          passphrase: ${{ secrets.GPG_PASSPHRASE }}
+          # Either secret name works: PASSPHRASE (HashiCorp scaffolding) or GPG_PASSPHRASE.
+          passphrase: ${{ secrets.PASSPHRASE || secrets.GPG_PASSPHRASE }}
 
       - name: Run GoReleaser (signed)
         if: env.HAS_GPG == 'true'

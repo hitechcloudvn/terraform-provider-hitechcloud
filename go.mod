@@ -4,8 +4,19 @@ go 1.26.0
 
 require (
 	github.com/hashicorp/terraform-plugin-framework v1.15.0
+	github.com/hashicorp/terraform-plugin-framework-validators v0.18.0
 	github.com/hashicorp/terraform-plugin-go v0.27.0
 	github.com/hashicorp/terraform-plugin-testing v1.12.0
+	github.com/hitechcloudvn/hitechcloud-compute-sdk/go v0.1.0
+	github.com/hitechcloudvn/hitechcloud-datacenter-sdk/go v0.1.0
+	github.com/hitechcloudvn/hitechcloud-domain-sdk/go v0.1.0
+	github.com/hitechcloudvn/hitechcloud-gpu-sdk/go v0.1.0
+	github.com/hitechcloudvn/hitechcloud-hosting-email-sdk/go v0.1.0
+	github.com/hitechcloudvn/hitechcloud-managed-services-sdk/go v0.1.0
+	github.com/hitechcloudvn/hitechcloud-network-sdk/go v0.1.0
+	github.com/hitechcloudvn/hitechcloud-sdk/sdk/go/v2 v2.1.0
+	github.com/hitechcloudvn/hitechcloud-software-licenses-sdk/go v0.1.0
+	github.com/hitechcloudvn/hitechcloud-storage-sdk/go v0.1.0
 )
 
 require (

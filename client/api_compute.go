@@ -261,10 +261,10 @@ func (c *Client) CreateVMInterface(ctx context.Context, serviceID, vmID string, 
 	}
 	q.Set("firewall", fmt.Sprintf("%t", in.Firewall))
 	for _, id := range in.IPv4IDs {
-		q.Add("ipv4", id)
+		q.Add("ipv4[]", id)
 	}
 	for _, id := range in.IPv6IDs {
-		q.Add("ipv6", id)
+		q.Add("ipv6[]", id)
 	}
 	if err := c.Post(ctx, path, q, &raw); err != nil {
 		return "", err
@@ -292,10 +292,10 @@ func (c *Client) UpdateVMInterface(ctx context.Context, serviceID, vmID, iface s
 	q := url.Values{}
 	q.Set("firewall", fmt.Sprintf("%t", in.Firewall))
 	for _, id := range in.IPv4IDs {
-		q.Add("ipv4", id)
+		q.Add("ipv4[]", id)
 	}
 	for _, id := range in.IPv6IDs {
-		q.Add("ipv6", id)
+		q.Add("ipv6[]", id)
 	}
 	return c.Put(ctx, path, q, nil)
 }

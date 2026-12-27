@@ -105,3 +105,26 @@ func BoolPtr(b bool) *bool { return &b }
 func FormatIDError(id string, want int) error {
 	return fmt.Errorf("unexpected ID %q: want %d slash-separated parts", id, want)
 }
+
+// ListStrings converts a []string into a types.List of strings (empty list,
+// not null, so computed lists are stable).
+func ListStrings(values []string) types.List {
+	if values == nil {
+		values = []string{}
+	}
+	list, diags := types.ListValueFrom(context.Background(), types.StringType, values)
+	if diags.HasError() {
+		return types.ListNull(types.StringType)
+	}
+	return list
+}
+
+// StringsFromList converts a types.List of strings into a []string.
+func StringsFromList(ctx context.Context, l types.List) ([]string, diag.Diagnostics) {
+	var out []string
+	if l.IsNull() || l.IsUnknown() {
+		return out, nil
+	}
+	diags := l.ElementsAs(ctx, &out, false)
+	return out, diags
+}
