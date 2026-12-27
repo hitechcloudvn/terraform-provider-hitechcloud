@@ -6,6 +6,7 @@ import (
 	"context"
 	"fmt"
 
+	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/int64planmodifier"
@@ -18,8 +19,9 @@ import (
 )
 
 var (
-	_ resource.Resource              = (*urlShortenerLinkResource)(nil)
-	_ resource.ResourceWithConfigure = (*urlShortenerLinkResource)(nil)
+	_ resource.Resource                = (*urlShortenerLinkResource)(nil)
+	_ resource.ResourceWithConfigure   = (*urlShortenerLinkResource)(nil)
+	_ resource.ResourceWithImportState = (*urlShortenerLinkResource)(nil)
 )
 
 // URLShortenerLinkResource returns the hitechcloud_url_shortener_link resource.
@@ -170,4 +172,9 @@ func (r *urlShortenerLinkResource) Delete(ctx context.Context, req resource.Dele
 	} else if err != nil {
 		resp.Diagnostics.AddError("Error deleting short link", err.Error())
 	}
+}
+
+// ImportState imports a short link by its ID.
+func (r *urlShortenerLinkResource) ImportState(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse) {
+	resource.ImportStatePassthroughID(ctx, path.Root("id"), req, resp)
 }

@@ -41,7 +41,15 @@ func (m *mockDNSServer) handler() http.Handler {
 		m.mu.Lock()
 		defer m.mu.Unlock()
 
+		// GET parameters travel in the query string, writes in a JSON body.
 		q := r.URL.Query()
+		if r.Method != http.MethodGet {
+			var body map[string]any
+			_ = json.NewDecoder(r.Body).Decode(&body)
+			for k, v := range body {
+				q.Set(k, fmt.Sprint(v))
+			}
+		}
 		path := r.URL.Path
 
 		switch {
@@ -153,7 +161,7 @@ func TestAccDNSZone_basic(t *testing.T) {
 	t.Setenv("HITECHCLOUD_ENDPOINT", srv.URL)
 	t.Setenv("HITECHCLOUD_TOKEN", "test-token")
 
-	resource.Test(t, resource.TestCase{
+	resource.UnitTest(t, resource.TestCase{
 		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories(),
 		Steps: []resource.TestStep{
 			{
@@ -190,7 +198,7 @@ func TestAccDNSRecord_updates(t *testing.T) {
 	t.Setenv("HITECHCLOUD_ENDPOINT", srv.URL)
 	t.Setenv("HITECHCLOUD_TOKEN", "test-token")
 
-	resource.Test(t, resource.TestCase{
+	resource.UnitTest(t, resource.TestCase{
 		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories(),
 		Steps: []resource.TestStep{
 			{

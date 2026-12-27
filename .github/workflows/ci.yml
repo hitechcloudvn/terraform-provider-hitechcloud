@@ -55,19 +55,23 @@ jobs:
           go-version: ${{ matrix.go-version }}
           cache: true
 
+      # Mock-API resource tests (resource.UnitTest) drive the real Terraform CLI.
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_wrapper: false
+
       - name: Build
         run: go build ./...
 
-      - name: Unit tests
-        run: go test ./... -v -coverprofile=coverage.txt -covermode=atomic
+      - name: Unit + mock API tests
+        run: go test ./... -v -count=1 -coverprofile=coverage.txt -covermode=atomic
 
       - name: Vet
         run: go vet ./...
 
-  acceptance:
-    name: Acceptance tests
+  docs:
+    name: Docs and examples up to date
     runs-on: ubuntu-latest
-    needs: test
     steps:
       - uses: actions/checkout@v4
 
@@ -80,10 +84,68 @@ jobs:
         with:
           terraform_wrapper: false
 
-      - name: Acceptance tests (mock API servers)
+      - name: terraform fmt (examples)
+        run: terraform fmt -recursive -check examples
+
+      - name: tfplugindocs generate + validate
+        run: |
+          go install github.com/hashicorp/terraform-plugin-docs/cmd/tfplugindocs@v0.25.0
+          "$(go env GOPATH)/bin/tfplugindocs" generate --provider-name hitechcloud --rendered-provider-name HiTechCloud
+          "$(go env GOPATH)/bin/tfplugindocs" validate --provider-name hitechcloud
+          git diff --exit-code -- docs || { echo "::error::docs/ is stale: run 'make docs' and commit"; exit 1; }
+
+  acceptance:
+    # Acceptance tests run ONLY against the OTE sandbox (simulated writes,
+    # nothing billed); internal/acctest refuses any other host. They are
+    # skipped when no OTE credentials are configured (forks, new clones).
+    name: Acceptance tests (OTE sandbox)
+    runs-on: ubuntu-latest
+    needs: test
+    if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository
+    concurrency:
+      group: ote-acceptance
+      cancel-in-progress: false
+    env:
+      HAS_OTE: ${{ secrets.HITECHCLOUD_OTE_TOKEN != '' || secrets.HITECHCLOUD_OTE_USERNAME != '' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: .go-version
+          cache: true
+
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_wrapper: false
+
+      - name: Obtain an OTE token (one login per run)
+        if: env.HAS_OTE == 'true'
+        env:
+          OTE_TOKEN: ${{ secrets.HITECHCLOUD_OTE_TOKEN }}
+          OTE_USERNAME: ${{ secrets.HITECHCLOUD_OTE_USERNAME }}
+          OTE_PASSWORD: ${{ secrets.HITECHCLOUD_OTE_PASSWORD }}
+        run: |
+          token="$OTE_TOKEN"
+          if [ -z "$token" ]; then
+            token=$(jq -n --arg u "$OTE_USERNAME" --arg p "$OTE_PASSWORD" '{username:$u,password:$p}' |
+              curl -fsS -H 'Content-Type: application/json' --data @- https://ote.hitechcloud.vn/api/login | jq -r '.token // empty')
+          fi
+          [ -n "$token" ] || { echo "::error::OTE login failed"; exit 1; }
+          echo "::add-mask::$token"
+          echo "HITECHCLOUD_TOKEN=$token" >> "$GITHUB_ENV"
+
+      - name: Acceptance tests
+        if: env.HAS_OTE == 'true'
         env:
           TF_ACC: "1"
-        run: go test ./... -v -timeout 30m
+          HITECHCLOUD_OTE: "true"
+          HITECHCLOUD_API_URL: https://ote.hitechcloud.vn/api
+        run: go test ./internal/acctest/ -run 'TestAccOTE' -v -count=1 -timeout 30m
+
+      - name: Skipped
+        if: env.HAS_OTE != 'true'
+        run: echo "::notice::No HITECHCLOUD_OTE_TOKEN / HITECHCLOUD_OTE_USERNAME secret, OTE acceptance tests skipped."
 
   build:
     name: Cross-compile

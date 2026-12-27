@@ -354,7 +354,7 @@ func (c *Client) SetDomainNameservers(ctx context.Context, domainID string, name
 	path := "/api/domain/" + PathEscape(domainID) + "/ns"
 	q := url.Values{}
 	for _, ns := range nameservers {
-		q.Add("nameservers", ns)
+		q.Add("nameservers[]", ns)
 	}
 	return c.Put(ctx, path, q, nil)
 }

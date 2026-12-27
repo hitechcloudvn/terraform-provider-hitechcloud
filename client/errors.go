@@ -46,9 +46,8 @@ func envelopeError(statusCode int, body []byte) *APIError {
 		return nil
 	}
 	var raw any
-	if err := json.Unmarshal(body, &raw); err != nil {
-		return nil
-	}
+	// A body that is not JSON (or not an object) carries no failure envelope.
+	_ = json.Unmarshal(body, &raw)
 	m, ok := raw.(map[string]any)
 	if !ok {
 		return nil
@@ -108,19 +107,6 @@ func extractErrorMessage(body []byte) string {
 		}
 	}
 	return ""
-}
-
-// isRetryableStatus reports whether an HTTP status is worth retrying.
-func isRetryableStatus(statusCode int) bool {
-	switch statusCode {
-	case http.StatusTooManyRequests,
-		http.StatusRequestTimeout,
-		http.StatusBadGateway,
-		http.StatusServiceUnavailable,
-		http.StatusGatewayTimeout:
-		return true
-	}
-	return statusCode >= 500
 }
 
 func truncate(s string, n int) string {

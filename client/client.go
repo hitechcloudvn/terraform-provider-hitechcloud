@@ -1,23 +1,20 @@
 // Copyright (c) HiTechCloud Vietnam. SPDX-License-Identifier: MPL-2.0
 
-// Package client implements a small, focused HTTP client for the HiTechCloud
-// User API (the API described by the Postman collection shipped with this
-// repository).
+// Package client adapts the official HiTechCloud Go SDK
+// (github.com/hitechcloudvn/hitechcloud-sdk/sdk/go/v2) to the needs of the
+// Terraform provider.
 //
-// Design notes, derived from the API specification:
+// The SDK owns the whole HTTP layer: base URL presets (production, ote),
+// bearer authentication with personal access tokens (hbuat_...) or JWTs,
+// lazy login, one refresh on 401, timeouts and bounded retries (429 for every
+// method, honouring Retry-After; 502/503/504 and network errors for GET only,
+// so orders and other writes are never sent twice). This package adds only
+// what Terraform needs on top: typed helpers per endpoint, lenient decoding of
+// the HostBill-style response envelopes and a single error type (APIError)
+// so resources can tell "not found" from real failures.
 //
-//   - Authentication uses `Authorization: Bearer <token>` after obtaining a
-//     token from `POST /api/login`.
-//   - Every request parameter is sent as a query parameter; the API has no
-//     JSON request bodies.
-//   - The specification ships no response examples, so decoding is lenient:
-//     responses may be wrapped in a common envelope (e.g. {"data": ...},
-//     {"result": ...}) or be bare objects/arrays. The helpers in decode.go
-//     normalise these shapes.
-//   - The API has no idempotency-key support. To avoid duplicate resources,
-//     unsafe methods (POST) are never retried automatically; idempotent
-//     methods (GET/PUT/DELETE) are retried on transient failures (429, 5xx,
-//     network errors) with exponential backoff.
+// Request parameters travel as query parameters for GET and as a JSON body
+// for POST/PUT/DELETE, exactly like the SDK and the reseller modules do.
 package client
 
 import (
@@ -26,341 +23,390 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
-	"math/rand"
 	"net/http"
 	"net/url"
 	"strconv"
 	"strings"
 	"sync"
 	"time"
+
+	hitechcloud "github.com/hitechcloudvn/hitechcloud-sdk/sdk/go/v2"
 )
 
 const (
-	// DefaultEndpoint is the production API base URL taken from the Postman
-	// collection variable `baseUrl`.
-	DefaultEndpoint = "https://api.hitechcloud.vn"
+	// DefaultEndpoint is the production User API base URL.
+	DefaultEndpoint = hitechcloud.ProductionURL
+
+	// OTEEndpoint is the OTE sandbox User API base URL.
+	OTEEndpoint = hitechcloud.OTEURL
 
 	// DefaultTimeout is the default per-request timeout.
 	DefaultTimeout = 60 * time.Second
 
-	// DefaultMaxRetries is the default number of retries for idempotent calls.
+	// DefaultMaxRetries is the default number of retries (see package doc).
 	DefaultMaxRetries = 3
 
-	// DefaultRetryWaitMin/Max bound the exponential backoff.
-	DefaultRetryWaitMin = 500 * time.Millisecond
-	DefaultRetryWaitMax = 10 * time.Second
+	// DefaultRetryWaitMax caps a single wait between retries.
+	DefaultRetryWaitMax = 30 * time.Second
 
 	defaultUserAgent = "terraform-provider-hitechcloud"
 )
 
 // Config configures a Client.
 type Config struct {
-	// Endpoint is the API base URL, e.g. "https://api.hitechcloud.vn".
+	// Endpoint is the API base URL or an SDK preset name ("production",
+	// "ote"). "/api" is appended when missing, so both
+	// "https://api.hitechcloud.vn" and "https://api.hitechcloud.vn/api" work.
 	Endpoint string
 
-	// Token is the bearer token obtained from POST /api/login. Required for
-	// all authenticated endpoints. Never logged.
+	// Token is a personal access token (hbuat_...) or a JWT from POST /login.
+	// Never logged.
 	Token string
 
-	// RefreshToken, when set, is used to obtain a fresh access token via
-	// POST /api/token whenever the current one expires (HTTP 401/403).
+	// RefreshToken renews a JWT access token on 401 (POST /token).
 	RefreshToken string
 
-	// UserAgent overrides the default User-Agent header.
+	// Username/Password enable lazy login when no token is set.
+	Username string
+	Password string
+
+	// UserAgent is appended to the SDK User-Agent.
 	UserAgent string
 
-	// Timeout is the per-request timeout (including body read).
+	// Timeout is the per-request timeout.
 	Timeout time.Duration
 
-	// MaxRetries is the number of additional attempts for idempotent
-	// requests that fail with a retryable error.
+	// MaxRetries is the retry limit handed to the SDK. Negative disables retries.
 	MaxRetries int
 
-	// RetryWaitMin / RetryWaitMax bound the exponential backoff duration.
+	// RetryWaitMin is kept for backwards compatibility and ignored (the SDK
+	// uses exponential backoff from 500ms).
 	RetryWaitMin time.Duration
+
+	// RetryWaitMax caps a single wait between retries; a longer Retry-After
+	// is not waited for and the 429 is returned to the caller.
 	RetryWaitMax time.Duration
 
-	// HTTPClient optionally overrides the underlying *http.Client. Useful
-	// for tests and for advanced TLS configuration.
+	// HTTPClient optionally overrides the underlying *http.Client.
 	HTTPClient *http.Client
 }
 
-// Client is a HiTechCloud User API client.
+// Client is the HiTechCloud User API client used by the provider.
 type Client struct {
-	baseURL      *url.URL
-	tokenMu      sync.RWMutex
-	token        string
-	refreshToken string
-	userAgent    string
-	http         *http.Client
-	maxRetries   int
-	retryWaitMin time.Duration
-	retryWaitMax time.Duration
+	mu      sync.RWMutex
+	sdk     *hitechcloud.HiTechCloud
+	cfg     Config
+	baseURL *url.URL
 
-	// Logf, when non-nil, receives debug lines (never secrets). Intended to
-	// be wired to a logger (e.g. terraform-plugin-log) in production.
+	// Logf, when non-nil, receives debug lines (never secrets).
 	Logf func(format string, args ...any)
+}
+
+// NormalizeEndpoint resolves presets and appends "/api" when missing.
+func NormalizeEndpoint(endpoint string) (string, error) {
+	if strings.TrimSpace(endpoint) == "" {
+		endpoint = DefaultEndpoint
+	}
+	if _, ok := hitechcloud.Presets[strings.ToLower(strings.TrimSpace(endpoint))]; !ok {
+		u, err := url.Parse(strings.TrimSpace(endpoint))
+		if err != nil {
+			return "", fmt.Errorf("invalid endpoint %q: %w", endpoint, err)
+		}
+		if u.Scheme != "http" && u.Scheme != "https" {
+			return "", fmt.Errorf("invalid endpoint %q: scheme must be http or https", endpoint)
+		}
+	}
+	base, err := hitechcloud.ResolveBaseURL(endpoint)
+	if err != nil {
+		return "", err
+	}
+	base = strings.TrimRight(base, "/")
+	if !strings.HasSuffix(base, "/api") {
+		base += "/api"
+	}
+	return base, nil
+}
+
+// IsOTE reports whether endpoint points at the OTE sandbox host.
+func IsOTE(endpoint string) bool {
+	base, err := NormalizeEndpoint(endpoint)
+	if err != nil {
+		return false
+	}
+	u, err := url.Parse(base)
+	if err != nil {
+		return false
+	}
+	return strings.EqualFold(u.Hostname(), "ote.hitechcloud.vn")
 }
 
 // New validates cfg and returns a ready-to-use Client.
 func New(cfg Config) (*Client, error) {
-	endpoint := cfg.Endpoint
-	if endpoint == "" {
-		endpoint = DefaultEndpoint
-	}
-	u, err := url.Parse(endpoint)
+	base, err := NormalizeEndpoint(cfg.Endpoint)
 	if err != nil {
-		return nil, fmt.Errorf("invalid endpoint %q: %w", endpoint, err)
+		return nil, err
 	}
-	if u.Scheme != "http" && u.Scheme != "https" {
-		return nil, fmt.Errorf("invalid endpoint %q: scheme must be http or https", endpoint)
+	cfg.Endpoint = base
+	if cfg.Timeout <= 0 {
+		cfg.Timeout = DefaultTimeout
 	}
-	// Normalise: strip trailing slash so path joins are predictable.
-	u.Path = strings.TrimSuffix(u.Path, "/")
-
-	timeout := cfg.Timeout
-	if timeout <= 0 {
-		timeout = DefaultTimeout
+	switch {
+	case cfg.MaxRetries < 0:
+		cfg.MaxRetries = 0
+	case cfg.MaxRetries == 0:
+		cfg.MaxRetries = DefaultMaxRetries
 	}
-
-	httpClient := cfg.HTTPClient
-	if httpClient == nil {
-		httpClient = &http.Client{Timeout: timeout}
+	if cfg.RetryWaitMax <= 0 {
+		cfg.RetryWaitMax = DefaultRetryWaitMax
 	}
-
-	maxRetries := cfg.MaxRetries
-	if maxRetries < 0 {
-		maxRetries = 0
-	} else if cfg.MaxRetries == 0 {
-		maxRetries = DefaultMaxRetries
+	if cfg.UserAgent == "" {
+		cfg.UserAgent = defaultUserAgent
 	}
-
-	waitMin := cfg.RetryWaitMin
-	if waitMin <= 0 {
-		waitMin = DefaultRetryWaitMin
+	u, err := url.Parse(base)
+	if err != nil {
+		return nil, fmt.Errorf("invalid endpoint %q: %w", base, err)
 	}
-	waitMax := cfg.RetryWaitMax
-	if waitMax <= 0 {
-		waitMax = DefaultRetryWaitMax
+	c := &Client{cfg: cfg, baseURL: u}
+	if err := c.rebuild(cfg.Token, cfg.RefreshToken); err != nil {
+		return nil, err
 	}
-
-	userAgent := cfg.UserAgent
-	if userAgent == "" {
-		userAgent = defaultUserAgent
-	}
-
-	return &Client{
-		baseURL:      u,
-		token:        cfg.Token,
-		refreshToken: cfg.RefreshToken,
-		userAgent:    userAgent,
-		http:         httpClient,
-		maxRetries:   maxRetries,
-		retryWaitMin: waitMin,
-		retryWaitMax: waitMax,
-	}, nil
+	return c, nil
 }
 
-// BaseURL returns the configured API base URL (without trailing slash).
+// rebuild (re)creates the SDK client with the given token pair.
+func (c *Client) rebuild(token, refresh string) error {
+	opts := []hitechcloud.ClientOption{
+		hitechcloud.WithBaseURL(c.cfg.Endpoint),
+		hitechcloud.WithTimeout(c.cfg.Timeout),
+		hitechcloud.WithMaxRetries(c.cfg.MaxRetries),
+		hitechcloud.WithMaxRetryDelay(c.cfg.RetryWaitMax),
+		hitechcloud.WithUserAgent(c.cfg.UserAgent),
+	}
+	if c.cfg.HTTPClient != nil {
+		opts = append(opts, hitechcloud.WithHTTPClient(c.cfg.HTTPClient))
+	}
+	// Always pass explicit values so the SDK does not fall back to the
+	// environment behind the provider's back. A single space is trimmed to
+	// "" by the SDK and blocks the env lookup.
+	if token == "" {
+		token = " "
+	}
+	opts = append(opts, hitechcloud.WithToken(token))
+	if refresh != "" {
+		opts = append(opts, hitechcloud.WithRefreshToken(refresh))
+	}
+	sdk, err := hitechcloud.NewClient(opts...)
+	if err != nil {
+		return err
+	}
+	c.mu.Lock()
+	c.sdk = sdk
+	c.mu.Unlock()
+	return nil
+}
+
+// SDK returns the underlying official SDK client.
+func (c *Client) SDK() *hitechcloud.HiTechCloud {
+	c.mu.RLock()
+	defer c.mu.RUnlock()
+	return c.sdk
+}
+
+// BaseURL returns the resolved API base URL (ends with /api).
 func (c *Client) BaseURL() string {
 	return c.baseURL.String()
 }
 
-// SetToken replaces the bearer token. Used by Login.
+// IsOTE reports whether this client talks to the OTE sandbox.
+func (c *Client) IsOTE() bool {
+	return strings.EqualFold(c.baseURL.Hostname(), "ote.hitechcloud.vn")
+}
+
+// SetToken replaces the bearer token (keeps the refresh token).
 func (c *Client) SetToken(token string) {
-	c.tokenMu.Lock()
-	defer c.tokenMu.Unlock()
-	c.token = token
+	_ = c.rebuild(token, c.RefreshTokenString())
 }
 
 // TokenString returns the current bearer token.
 func (c *Client) TokenString() string {
-	c.tokenMu.RLock()
-	defer c.tokenMu.RUnlock()
-	return c.token
+	return strings.TrimSpace(c.SDK().Token())
 }
 
-// SetRefreshToken stores the refresh token used for automatic token renewal.
+// SetRefreshToken stores the refresh token used for automatic renewal.
 func (c *Client) SetRefreshToken(token string) {
-	c.tokenMu.Lock()
-	defer c.tokenMu.Unlock()
-	c.refreshToken = token
+	_ = c.rebuild(c.TokenString(), token)
 }
 
 // RefreshTokenString returns the current refresh token.
 func (c *Client) RefreshTokenString() string {
-	c.tokenMu.RLock()
-	defer c.tokenMu.RUnlock()
-	return c.refreshToken
+	return c.SDK().RefreshToken()
 }
 
 // Verb helpers ---------------------------------------------------------------
 
-// Get performs a GET request and decodes the (unwrapped) JSON response into
-// out when out is non-nil.
+// Get performs a GET request (params as query string) and decodes the
+// unwrapped JSON response into out when out is non-nil.
 func (c *Client) Get(ctx context.Context, path string, query url.Values, out any) error {
 	return c.do(ctx, http.MethodGet, path, query, out)
 }
 
-// Post performs a POST request. Per the API specification all inputs travel
-// as query parameters.
+// Post performs a POST request; params travel as a JSON body.
 func (c *Client) Post(ctx context.Context, path string, query url.Values, out any) error {
 	return c.do(ctx, http.MethodPost, path, query, out)
 }
 
-// Put performs a PUT request.
+// Put performs a PUT request; params travel as a JSON body.
 func (c *Client) Put(ctx context.Context, path string, query url.Values, out any) error {
 	return c.do(ctx, http.MethodPut, path, query, out)
 }
 
-// Delete performs a DELETE request.
+// Delete performs a DELETE request; params travel as a JSON body.
 func (c *Client) Delete(ctx context.Context, path string, query url.Values, out any) error {
 	return c.do(ctx, http.MethodDelete, path, query, out)
 }
 
-// do builds and executes a request with retries for idempotent methods. When
-// the API reports an expired/invalid bearer token and a refresh token is
-// available, a fresh access token is obtained via POST /api/token and the
-// request is replayed once.
+// DoJSON sends body as a JSON document (nested objects allowed) and decodes
+// the unwrapped response into out. Used by the order endpoints whose
+// `custom`, `data` and `nameservers` parameters are structured.
+func (c *Client) DoJSON(ctx context.Context, method, path string, body map[string]any, out any) error {
+	var payload any
+	if len(body) > 0 {
+		payload = body
+	}
+	return c.send(ctx, method, path, payload, nil, out)
+}
+
+// sdkPath strips the legacy "/api" prefix used throughout this package; the
+// SDK base URL already ends with /api.
+func sdkPath(path string) string {
+	if path == "/api" {
+		return "/"
+	}
+	if strings.HasPrefix(path, "/api/") {
+		return path[len("/api"):]
+	}
+	return path
+}
+
 func (c *Client) do(ctx context.Context, method, path string, query url.Values, out any) error {
-	u := *c.baseURL
-	// path always starts with "/".
-	u.Path = strings.TrimSuffix(u.Path, "/") + path
+	if method == http.MethodGet {
+		return c.send(ctx, method, path, nil, flatten(query), out)
+	}
+	var body any
 	if len(query) > 0 {
-		u.RawQuery = query.Encode()
+		body = valuesToBody(query)
 	}
-
-	retryable := method == http.MethodGet || method == http.MethodPut || method == http.MethodDelete
-	attempts := 1
-	if retryable {
-		attempts += c.maxRetries
-	}
-
-	refreshed := false
-	var lastErr error
-	for attempt := 0; attempt < attempts; attempt++ {
-		if attempt > 0 {
-			if err := sleepCtx(ctx, c.backoff(attempt)); err != nil {
-				return err
-			}
-			c.debug("retrying %s %s (attempt %d/%d): %v", method, redactURL(&u), attempt+1, attempts, lastErr)
-		}
-
-		retryableErr, err := c.doOnce(ctx, method, &u, out)
-		if err == nil {
-			return nil
-		}
-		lastErr = err
-
-		// Access token expired or was revoked: renew it once with the refresh
-		// token (POST /api/token) and replay the request immediately. The
-		// auth endpoints themselves never trigger another refresh cycle.
-		if !refreshed && isAuthError(err) && c.RefreshTokenString() != "" && !isAuthPath(path) {
-			if _, rerr := c.RefreshToken(ctx, c.RefreshTokenString()); rerr == nil {
-				refreshed = true
-				attempt-- // do not consume a retry slot
-				continue
-			}
-		}
-
-		if !retryable || !retryableErr {
-			return err
-		}
-	}
-	return fmt.Errorf("request %s %s failed after %d attempt(s): %w", method, redactURL(&u), attempts, lastErr)
+	return c.send(ctx, method, path, body, nil, out)
 }
 
-// isAuthError reports whether err indicates an expired or invalid bearer
-// token (HTTP 401/403).
-func isAuthError(err error) bool {
-	var apiErr *APIError
-	if errors.As(err, &apiErr) {
-		return apiErr.StatusCode == http.StatusUnauthorized || apiErr.StatusCode == http.StatusForbidden
-	}
-	return false
-}
-
-// isAuthPath reports whether path belongs to the authentication endpoints
-// (/api/login, /api/token, /api/logout, /api/revoke) which must never
-// re-enter the refresh flow.
-func isAuthPath(path string) bool {
-	switch path {
-	case "/api/login", "/api/token", "/api/logout", "/api/revoke":
-		return true
-	}
-	return false
-}
-
-// doOnce executes a single HTTP request. It returns whether the error is
-// retryable alongside the error itself.
-func (c *Client) doOnce(ctx context.Context, method string, u *url.URL, out any) (retryable bool, err error) {
-	req, err := http.NewRequestWithContext(ctx, method, u.String(), nil)
+func (c *Client) send(ctx context.Context, method, path string, body any, params map[string]string, out any) error {
+	p := sdkPath(path)
+	c.debug("%s %s", method, p)
+	data, err := c.SDK().Do(ctx, method, p, body, params)
 	if err != nil {
-		return false, fmt.Errorf("building request: %w", err)
+		return convertError(err)
 	}
-	req.Header.Set("Accept", "application/json")
-	req.Header.Set("User-Agent", c.userAgent)
-	if tok := c.TokenString(); tok != "" {
-		req.Header.Set("Authorization", "Bearer "+tok)
-	}
-
-	c.debug("%s %s", method, redactURL(u))
-	resp, err := c.http.Do(req)
+	raw, err := json.Marshal(data)
 	if err != nil {
-		// Network level errors are safe to retry for idempotent methods.
-		return true, fmt.Errorf("performing request: %w", err)
+		return fmt.Errorf("decoding response from %s: %w", p, err)
 	}
-	defer func() {
-		_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 4096))
-		_ = resp.Body.Close()
-	}()
-
-	body, err := io.ReadAll(io.LimitReader(resp.Body, 32<<20)) // 32 MiB cap
-	if err != nil {
-		return true, fmt.Errorf("reading response body: %w", err)
-	}
-
-	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		apiErr := newAPIError(resp.StatusCode, body)
-		return isRetryableStatus(resp.StatusCode), apiErr
-	}
-
 	// Some API failures are reported with HTTP 200 and a failure envelope.
-	if apiErr := envelopeError(resp.StatusCode, body); apiErr != nil {
-		return false, apiErr
+	if apiErr := envelopeError(http.StatusOK, raw); apiErr != nil {
+		return apiErr
 	}
-
-	if out == nil || len(body) == 0 {
-		return false, nil
+	if out == nil {
+		return nil
 	}
-
-	payload, err := unwrapJSON(body)
+	payload, err := unwrapJSON(raw)
 	if err != nil {
-		return false, fmt.Errorf("decoding response from %s: %w", redactURL(u), err)
+		return fmt.Errorf("decoding response from %s: %w", p, err)
 	}
-
-	// Re-marshal the normalised payload into the caller's type. Using
-	// map[string]any round-tripping keeps decoding lenient about envelope
-	// shapes while still supporting typed structs.
-	raw, err := json.Marshal(payload)
+	normalized, err := json.Marshal(payload)
 	if err != nil {
-		return false, fmt.Errorf("decoding response from %s: %w", redactURL(u), err)
+		return fmt.Errorf("decoding response from %s: %w", p, err)
 	}
-	if err := json.Unmarshal(raw, out); err != nil {
-		return false, fmt.Errorf("decoding response from %s: %w", redactURL(u), err)
+	if err := json.Unmarshal(normalized, out); err != nil {
+		return fmt.Errorf("decoding response from %s: %w", p, err)
 	}
-	return false, nil
+	return nil
 }
 
-// backoff computes an exponential backoff with jitter for the given attempt.
-func (c *Client) backoff(attempt int) time.Duration {
-	d := c.retryWaitMin << (attempt - 1)
-	if d > c.retryWaitMax || d <= 0 {
-		d = c.retryWaitMax
+// convertError maps SDK errors to *APIError so callers can use IsNotFound.
+func convertError(err error) error {
+	status := hitechcloud.StatusCodeOf(err)
+	if status == 0 {
+		return err
 	}
-	// Full jitter: random duration in (0, d].
-	return time.Duration(rand.Int63n(int64(d))) + time.Millisecond
+	var base *hitechcloud.HiTechCloudError
+	msg := ""
+	var body []byte
+	switch e := err.(type) {
+	case *hitechcloud.AuthenticationError:
+		base = &e.HiTechCloudError
+	case *hitechcloud.AuthorizationError:
+		base = &e.HiTechCloudError
+	case *hitechcloud.NotFoundError:
+		base = &e.HiTechCloudError
+	case *hitechcloud.ValidationError:
+		base = &e.HiTechCloudError
+	case *hitechcloud.ServerError:
+		base = &e.HiTechCloudError
+	case *hitechcloud.RateLimitError:
+		base = &e.HiTechCloudError
+		if e.RetryAfter > 0 {
+			msg = fmt.Sprintf(" (retry after %ds)", e.RetryAfter)
+		}
+	case *hitechcloud.HiTechCloudError:
+		base = e
+	}
+	if base != nil {
+		body = base.Body
+	}
+	apiErr := newAPIError(status, body)
+	if apiErr.Message == http.StatusText(status) && base != nil && base.Message != "" && !strings.HasPrefix(base.Message, "HTTP ") {
+		apiErr.Message = base.Message
+	}
+	apiErr.Message += msg
+	return apiErr
+}
+
+// flatten converts url.Values into the SDK's map[string]string query form.
+// Repeated keys are joined with commas.
+func flatten(q url.Values) map[string]string {
+	if len(q) == 0 {
+		return nil
+	}
+	out := make(map[string]string, len(q))
+	for k, v := range q {
+		out[k] = strings.Join(v, ",")
+	}
+	return out
+}
+
+// valuesToBody converts url.Values into a JSON body: repeated keys (or keys
+// ending in "[]") become arrays and "true"/"false" become booleans, so PHP
+// never sees the truthy string "false".
+func valuesToBody(q url.Values) map[string]any {
+	out := make(map[string]any, len(q))
+	for k, v := range q {
+		key := strings.TrimSuffix(k, "[]")
+		if len(v) > 1 || key != k {
+			out[key] = append([]string(nil), v...)
+			continue
+		}
+		if len(v) == 0 {
+			continue
+		}
+		switch v[0] {
+		case "true":
+			out[key] = true
+		case "false":
+			out[key] = false
+		default:
+			out[key] = v[0]
+		}
+	}
+	return out
 }
 
 func (c *Client) debug(format string, args ...any) {
@@ -426,15 +472,6 @@ func JSONQuery(q url.Values, key string, v any) error {
 // PathEscape escapes a single path segment.
 func PathEscape(s string) string {
 	return url.PathEscape(s)
-}
-
-// redactURL strips query values from a URL for safe logging.
-func redactURL(u *url.URL) string {
-	copied := *u
-	if copied.RawQuery != "" {
-		copied.RawQuery = "REDACTED"
-	}
-	return copied.String()
 }
 
 // IsNotFound reports whether err indicates a missing API object (HTTP 404).

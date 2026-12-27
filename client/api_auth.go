@@ -7,69 +7,56 @@ import (
 	"fmt"
 )
 
-// LoginResult is the outcome of POST /api/login.
+// LoginResult is the outcome of POST /login.
 type LoginResult struct {
 	Token        string
 	RefreshToken string
 }
 
-// Login performs POST /api/login and stores the returned bearer token on the
-// client. username and password travel as query parameters, per the API
-// specification.
+// Login performs POST /login through the SDK (which also answers a
+// second-factor challenge when configured) and stores the token pair.
 func (c *Client) Login(ctx context.Context, username, password string) (*LoginResult, error) {
-	var raw any
-	if err := c.Post(ctx, "/api/login", Query("username", username, "password", password), &raw); err != nil {
-		return nil, err
+	sdk := c.SDK()
+	if _, err := sdk.LoginContext(ctx, username, password, ""); err != nil {
+		return nil, convertError(err)
 	}
-
-	result := &LoginResult{
-		Token: FirstString(raw, "token", "access_token", "auth_token", "api_token", "access"),
-		RefreshToken: FirstString(raw,
-			"refresh_token", "refreshToken", "refresh", "refresh_access_token"),
-	}
-	if result.Token == "" {
-		// Some deployments nest credentials under a user/account object.
-		if nested := First(raw, "user", "account", "client"); nested != nil {
-			result.Token = FirstString(nested, "token", "access_token", "auth_token")
-		}
-	}
+	result := &LoginResult{Token: sdk.Token(), RefreshToken: sdk.RefreshToken()}
 	if result.Token == "" {
 		return nil, fmt.Errorf("login response did not include a token")
-	}
-	c.SetToken(result.Token)
-	if result.RefreshToken != "" {
-		c.SetRefreshToken(result.RefreshToken)
 	}
 	return result, nil
 }
 
-// Logout performs POST /api/logout, invalidating the current token.
+// Logout performs POST /logout, invalidating the current token.
 func (c *Client) Logout(ctx context.Context) error {
 	return c.Post(ctx, "/api/logout", nil, nil)
 }
 
 // RefreshToken exchanges a refresh token for a new access token using
-// POST /api/token.
+// POST /token and stores the new pair.
 func (c *Client) RefreshToken(ctx context.Context, refreshToken string) (*LoginResult, error) {
 	var raw any
 	if err := c.Post(ctx, "/api/token", Query("refresh_token", refreshToken), &raw); err != nil {
 		return nil, err
 	}
 	result := &LoginResult{
-		Token:        FirstString(raw, "token", "access_token", "auth_token", "api_token"),
-		RefreshToken: FirstString(raw, "refresh_token", "refreshToken", "refresh"),
+		Token:        FirstString(raw, "token", "access_token"),
+		RefreshToken: FirstString(raw, "refresh", "refresh_token"),
 	}
 	if result.Token == "" {
 		return nil, fmt.Errorf("token refresh response did not include a token")
 	}
-	c.SetToken(result.Token)
-	if result.RefreshToken != "" {
-		c.SetRefreshToken(result.RefreshToken)
+	rt := result.RefreshToken
+	if rt == "" {
+		rt = refreshToken
+	}
+	if err := c.rebuild(result.Token, rt); err != nil {
+		return nil, err
 	}
 	return result, nil
 }
 
-// RevokeToken invalidates an authorization/refresh token via POST /api/revoke.
+// RevokeToken invalidates a refresh token via POST /revoke.
 func (c *Client) RevokeToken(ctx context.Context, refreshToken string) error {
 	return c.Post(ctx, "/api/revoke", Query("refresh_token", refreshToken), nil)
 }

@@ -19,9 +19,7 @@ description: |-
 {{ if .HasImport -}}
 ## Import
 
-Import is supported using the composite ID documented for this resource.
+Import is supported using the following syntax:
 
-```shell
-terraform import {{.Name}}.example <import_id>
-```
+{{ codefile "shell" .ImportFile }}
 {{- end }}

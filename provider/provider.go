@@ -1,15 +1,16 @@
 // Copyright (c) HiTechCloud Vietnam. SPDX-License-Identifier: MPL-2.0
 
 // Package provider implements the Terraform provider for the HiTechCloud User
-// API. The repository layout follows github.com/vngcloud/terraform-provider-vngcloud:
-// the HTTP client lives in /client, the provider entry point in /provider and
-// the Terraform resources and data sources in /resource/<group>.
+// API. The HTTP layer is the official HiTechCloud Go SDK (wrapped by /client),
+// the provider entry point lives in /provider and the Terraform resources and
+// data sources in /resource/<group>.
 package provider
 
 import (
 	"context"
 	"fmt"
 	"os"
+	"strconv"
 	"time"
 
 	"github.com/hashicorp/terraform-plugin-framework/datasource"
@@ -23,22 +24,28 @@ import (
 	"github.com/hitechcloudvn/terraform-provider-hitechcloud/resource/vaccount"
 	"github.com/hitechcloudvn/terraform-provider-hitechcloud/resource/vaifactory"
 	"github.com/hitechcloudvn/terraform-provider-hitechcloud/resource/vbilling"
+	"github.com/hitechcloudvn/terraform-provider-hitechcloud/resource/vcatalog"
 	"github.com/hitechcloudvn/terraform-provider-hitechcloud/resource/vdns"
 	"github.com/hitechcloudvn/terraform-provider-hitechcloud/resource/vdomain"
+	"github.com/hitechcloudvn/terraform-provider-hitechcloud/resource/vorder"
 	"github.com/hitechcloudvn/terraform-provider-hitechcloud/resource/vportal"
 	"github.com/hitechcloudvn/terraform-provider-hitechcloud/resource/vserver"
+	"github.com/hitechcloudvn/terraform-provider-hitechcloud/resource/vssl"
 	"github.com/hitechcloudvn/terraform-provider-hitechcloud/resource/vstorage"
 	"github.com/hitechcloudvn/terraform-provider-hitechcloud/resource/vsupport"
 )
 
 // Environment variable names honoured by the provider.
 const (
-	EnvToken    = "HITECHCLOUD_TOKEN"
-	EnvEndpoint = "HITECHCLOUD_ENDPOINT"
-	EnvTimeout  = "HITECHCLOUD_REQUEST_TIMEOUT"
-	EnvUsername = "HITECHCLOUD_USERNAME"
-	EnvPassword = "HITECHCLOUD_PASSWORD"
-	EnvRefresh  = "HITECHCLOUD_REFRESH_TOKEN"
+	EnvToken      = "HITECHCLOUD_TOKEN"
+	EnvBaseURL    = "HITECHCLOUD_API_URL"
+	EnvOTE        = "HITECHCLOUD_OTE"
+	EnvEndpoint   = "HITECHCLOUD_ENDPOINT" // deprecated alias of HITECHCLOUD_API_URL
+	EnvTimeout    = "HITECHCLOUD_REQUEST_TIMEOUT"
+	EnvMaxRetries = "HITECHCLOUD_MAX_RETRIES"
+	EnvUsername   = "HITECHCLOUD_USERNAME"
+	EnvPassword   = "HITECHCLOUD_PASSWORD"
+	EnvRefresh    = "HITECHCLOUD_REFRESH_TOKEN"
 )
 
 // Ensure the provider fully satisfies the framework interfaces.
@@ -62,8 +69,11 @@ type providerModel struct {
 	RefreshToken types.String `tfsdk:"refresh_token"`
 	Username     types.String `tfsdk:"username"`
 	Password     types.String `tfsdk:"password"`
+	BaseURL      types.String `tfsdk:"base_url"`
+	OTE          types.Bool   `tfsdk:"ote"`
 	Endpoint     types.String `tfsdk:"endpoint"`
 	Timeout      types.String `tfsdk:"request_timeout"`
+	MaxRetries   types.Int64  `tfsdk:"max_retries"`
 }
 
 func (p *hiTechCloudProvider) Metadata(_ context.Context, _ provider.MetadataRequest, resp *provider.MetadataResponse) {
@@ -73,52 +83,66 @@ func (p *hiTechCloudProvider) Metadata(_ context.Context, _ provider.MetadataReq
 
 func (p *hiTechCloudProvider) Schema(_ context.Context, _ provider.SchemaRequest, resp *provider.SchemaResponse) {
 	resp.Schema = schema.Schema{
-		MarkdownDescription: "The HiTechCloud provider manages resources exposed by the " +
-			"[HiTechCloud User API](https://my.hitechcloud.vn) (`https://api.hitechcloud.vn`). " +
-			"Authentication uses the two tokens returned by `POST /api/login`: an access token " +
-			"(`token`) and a refresh token (`refresh_token`). Provide either `token` directly, " +
-			"or `username`/`password` to log in automatically; the refresh token renews the " +
-			"access token whenever it expires.",
+		MarkdownDescription: "The HiTechCloud provider manages HiTechCloud services through the public " +
+			"[User API](https://developers.hitechcloud.vn/user-api) (`https://api.hitechcloud.vn/api`), using the " +
+			"official Go SDK. Authenticate with a **personal access token** (`hbuat_...`, recommended; create it in " +
+			"my.hitechcloud.vn → API & MCP) or with username/password (JWT + refresh token). Set `ote = true` to work " +
+			"against the OTE sandbox (`https://ote.hitechcloud.vn/api`), where every write is simulated and nothing is billed.",
 		Attributes: map[string]schema.Attribute{
 			"token": schema.StringAttribute{
-				MarkdownDescription: "HiTechCloud API access token (the `token` field of the `POST /api/login` response). " +
-					"May also be provided via the `" + EnvToken + "` environment variable. " +
-					"The token is marked sensitive and is never logged. " +
-					"Not needed when `username`/`password` are set.",
+				MarkdownDescription: "Personal access token (`hbuat_...`) or JWT access token. " +
+					"May also be provided via the `" + EnvToken + "` environment variable. Never logged.",
 				Optional:  true,
 				Sensitive: true,
 			},
 			"refresh_token": schema.StringAttribute{
-				MarkdownDescription: "HiTechCloud API refresh token (the `refresh_token` field of the `POST /api/login` response). " +
-					"Used by `POST /api/token` to obtain a fresh access token whenever the current one expires. " +
-					"May also be provided via the `" + EnvRefresh + "` environment variable.",
+				MarkdownDescription: "Refresh token for a JWT access token (renewed automatically on 401 via `POST /token`). " +
+					"Not needed with a personal access token. Env: `" + EnvRefresh + "`.",
 				Optional:  true,
 				Sensitive: true,
 			},
 			"username": schema.StringAttribute{
-				MarkdownDescription: "Account email address used for `POST /api/login`. " +
-					"May also be provided via the `" + EnvUsername + "` environment variable.",
+				MarkdownDescription: "Account e-mail for `POST /login` when no token is set. Env: `" + EnvUsername + "`. " +
+					"Login is rate limited (about 10 attempts per 30 minutes): prefer a token in CI.",
 				Optional: true,
 			},
 			"password": schema.StringAttribute{
-				MarkdownDescription: "Account password used for `POST /api/login`. " +
-					"May also be provided via the `" + EnvPassword + "` environment variable.",
-				Optional:  true,
-				Sensitive: true,
+				MarkdownDescription: "Account password for `POST /login`. Env: `" + EnvPassword + "`.",
+				Optional:            true,
+				Sensitive:           true,
 			},
-			"endpoint": schema.StringAttribute{
-				MarkdownDescription: "Base URL of the HiTechCloud User API. " +
-					"Defaults to `https://api.hitechcloud.vn` (the `baseUrl` variable of the " +
-					"API specification). May also be provided via the `" + EnvEndpoint + "` environment variable.",
+			"base_url": schema.StringAttribute{
+				MarkdownDescription: "User API base URL or preset: `production` (default, `https://api.hitechcloud.vn/api`) " +
+					"or `ote` (`https://ote.hitechcloud.vn/api`). `/api` is appended when missing. Env: `" + EnvBaseURL + "`.",
 				Optional: true,
 			},
+			"ote": schema.BoolAttribute{
+				MarkdownDescription: "Use the OTE sandbox. When `base_url` is also set it must point at the OTE host. Env: `" + EnvOTE + "=true`.",
+				Optional:            true,
+			},
+			"endpoint": schema.StringAttribute{
+				MarkdownDescription: "Deprecated alias of `base_url` (kept for 1.x configurations). Env: `" + EnvEndpoint + "`.",
+				Optional:            true,
+				DeprecationMessage:  "Use base_url instead.",
+			},
 			"request_timeout": schema.StringAttribute{
-				MarkdownDescription: "Per-request timeout as a Go duration string (e.g. `60s`, `2m`). " +
-					"Defaults to `60s`. May also be provided via the `" + EnvTimeout + "` environment variable.",
+				MarkdownDescription: "Per-request timeout as a Go duration (e.g. `60s`, `2m`). Defaults to `60s`. Env: `" + EnvTimeout + "`.",
+				Optional:            true,
+			},
+			"max_retries": schema.Int64Attribute{
+				MarkdownDescription: "Retries for rate-limited (429, honouring `Retry-After`) and transient GET failures. " +
+					"Writes are never retried on 5xx, so orders are not duplicated. Defaults to `3`; `0` disables. Env: `" + EnvMaxRetries + "`.",
 				Optional: true,
 			},
 		},
 	}
+}
+
+func pickString(v types.String, env string) string {
+	if !v.IsNull() && !v.IsUnknown() && v.ValueString() != "" {
+		return v.ValueString()
+	}
+	return os.Getenv(env)
 }
 
 func (p *hiTechCloudProvider) Configure(ctx context.Context, req provider.ConfigureRequest, resp *provider.ConfigureResponse) {
@@ -128,91 +152,91 @@ func (p *hiTechCloudProvider) Configure(ctx context.Context, req provider.Config
 		return
 	}
 
-	token := os.Getenv(EnvToken)
-	if !data.Token.IsNull() && !data.Token.IsUnknown() && data.Token.ValueString() != "" {
-		token = data.Token.ValueString()
-	}
+	token := pickString(data.Token, EnvToken)
+	refreshToken := pickString(data.RefreshToken, EnvRefresh)
+	username := pickString(data.Username, EnvUsername)
+	password := pickString(data.Password, EnvPassword)
 
-	refreshToken := os.Getenv(EnvRefresh)
-	if !data.RefreshToken.IsNull() && !data.RefreshToken.IsUnknown() && data.RefreshToken.ValueString() != "" {
-		refreshToken = data.RefreshToken.ValueString()
+	baseURL := pickString(data.BaseURL, EnvBaseURL)
+	if baseURL == "" {
+		baseURL = pickString(data.Endpoint, EnvEndpoint)
 	}
-
-	username := os.Getenv(EnvUsername)
-	if !data.Username.IsNull() && !data.Username.IsUnknown() && data.Username.ValueString() != "" {
-		username = data.Username.ValueString()
+	ote := false
+	if !data.OTE.IsNull() && !data.OTE.IsUnknown() {
+		ote = data.OTE.ValueBool()
+	} else if v := os.Getenv(EnvOTE); v != "" {
+		b, err := strconv.ParseBool(v)
+		if err != nil {
+			resp.Diagnostics.AddAttributeError(path.Root("ote"), "Invalid "+EnvOTE, err.Error())
+			return
+		}
+		ote = b
 	}
-
-	password := os.Getenv(EnvPassword)
-	if !data.Password.IsNull() && !data.Password.IsUnknown() && data.Password.ValueString() != "" {
-		password = data.Password.ValueString()
+	if ote {
+		if baseURL == "" {
+			baseURL = client.OTEEndpoint
+		} else if !client.IsOTE(baseURL) {
+			resp.Diagnostics.AddAttributeError(path.Root("base_url"), "base_url is not the OTE sandbox",
+				fmt.Sprintf("ote = true but base_url %q does not point at ote.hitechcloud.vn. Remove base_url or set ote = false.", baseURL))
+			return
+		}
 	}
-
-	endpoint := os.Getenv(EnvEndpoint)
-	if !data.Endpoint.IsNull() && !data.Endpoint.IsUnknown() && data.Endpoint.ValueString() != "" {
-		endpoint = data.Endpoint.ValueString()
-	}
-	if endpoint == "" {
-		endpoint = client.DefaultEndpoint
+	if baseURL == "" {
+		baseURL = client.DefaultEndpoint
 	}
 
 	timeout := 60 * time.Second
-	if v := os.Getenv(EnvTimeout); v != "" {
+	if v := pickString(data.Timeout, EnvTimeout); v != "" {
 		d, err := time.ParseDuration(v)
 		if err != nil {
-			resp.Diagnostics.AddAttributeError(
-				path.Root("request_timeout"),
-				"Invalid "+EnvTimeout,
-				fmt.Sprintf("Could not parse %q as duration: %s", v, err),
-			)
-			return
-		}
-		timeout = d
-	}
-	if !data.Timeout.IsNull() && !data.Timeout.IsUnknown() && data.Timeout.ValueString() != "" {
-		d, err := time.ParseDuration(data.Timeout.ValueString())
-		if err != nil {
-			resp.Diagnostics.AddAttributeError(
-				path.Root("request_timeout"),
-				"Invalid request_timeout",
-				fmt.Sprintf("Could not parse %q as duration: %s", data.Timeout.ValueString(), err),
-			)
+			resp.Diagnostics.AddAttributeError(path.Root("request_timeout"), "Invalid request_timeout",
+				fmt.Sprintf("Could not parse %q as duration: %s", v, err))
 			return
 		}
 		timeout = d
 	}
 
+	retries := client.DefaultMaxRetries
+	if !data.MaxRetries.IsNull() && !data.MaxRetries.IsUnknown() {
+		retries = int(data.MaxRetries.ValueInt64())
+	} else if v := os.Getenv(EnvMaxRetries); v != "" {
+		n, err := strconv.Atoi(v)
+		if err != nil {
+			resp.Diagnostics.AddAttributeError(path.Root("max_retries"), "Invalid "+EnvMaxRetries, err.Error())
+			return
+		}
+		retries = n
+	}
+	if retries == 0 {
+		retries = -1 // client: negative disables, zero means default
+	}
+
 	cli, err := client.New(client.Config{
-		Endpoint:     endpoint,
+		Endpoint:     baseURL,
 		Token:        token,
 		RefreshToken: refreshToken,
 		Timeout:      timeout,
+		MaxRetries:   retries,
+		UserAgent:    "terraform-provider-hitechcloud/" + p.version,
 	})
 	if err != nil {
 		resp.Diagnostics.AddError("Unable to create HiTechCloud client", err.Error())
 		return
 	}
 
-	// No static token: log in with username/password. POST /api/login returns
-	// both tokens ("đăng nhập sinh 2 token"): token and refresh_token.
 	if token == "" {
 		if username == "" || password == "" {
 			resp.Diagnostics.AddAttributeError(
 				path.Root("token"),
 				"Missing HiTechCloud API credentials",
-				"Provide a token ("+EnvToken+"), or username and password ("+EnvUsername+
-					"/"+EnvPassword+") to log in via POST /api/login. "+
-					"An optional refresh_token ("+EnvRefresh+") renews the access token automatically.",
+				"Provide a personal access token (token / "+EnvToken+"), or username and password ("+EnvUsername+
+					"/"+EnvPassword+") to log in via POST /login.",
 			)
 			return
 		}
-		login, err := cli.Login(ctx, username, password)
-		if err != nil {
+		if _, err := cli.Login(ctx, username, password); err != nil {
 			resp.Diagnostics.AddError("HiTechCloud login failed", err.Error())
 			return
-		}
-		if login.RefreshToken != "" {
-			cli.SetRefreshToken(login.RefreshToken)
 		}
 	}
 
@@ -269,11 +293,30 @@ func (p *hiTechCloudProvider) DataSources(_ context.Context) []func() datasource
 		vsupport.NotificationsDataSource,
 		vsupport.StatusesDataSource,
 		vsupport.NewsDataSource,
+		vcatalog.InvoiceDataSource,
+		vcatalog.SubcategoriesDataSource,
+		vcatalog.ProductDataSource,
+		vcatalog.OrderQuoteDataSource,
+		vcatalog.ProductGroupsDataSource,
+		vcatalog.GroupServicesDataSource,
+		vcatalog.ServiceMethodsDataSource,
+		vcatalog.ServerPowerDataSource,
+		vcatalog.LicenseDataSource,
+		vcatalog.CertificateDataSource,
+		vcatalog.SSLProductsDataSource,
+		vcatalog.S3CredentialsDataSource,
+		vcatalog.CloudnsZonesDataSource,
+		vcatalog.CloudnsRecordsDataSource,
 	}
 }
 
 func (p *hiTechCloudProvider) Resources(_ context.Context) []func() resource.Resource {
-	return []func() resource.Resource{
+	return append(vorder.Factories(), []func() resource.Resource{
+		vdomain.DomainResource,
+		vssl.SSLCertificateResource,
+		vstorage.S3AccessKeyResource,
+		vserver.PVESnapshotResource,
+		vdns.CloudnsRecordResource,
 		vdns.DNSZoneResource,
 		vdns.DNSRecordResource,
 		vdns.DomainDNSRecordResource,
@@ -309,5 +352,5 @@ func (p *hiTechCloudProvider) Resources(_ context.Context) []func() resource.Res
 		vportal.PartnerLeadResource,
 		vportal.PartnerPayoutResource,
 		vportal.AffiliateVoucherResource,
-	}
+	}...)
 }

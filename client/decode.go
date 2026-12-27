@@ -158,6 +158,19 @@ func ExtractList(v any, keys ...string) []any {
 				}
 			}
 		}
+		// Last resort: the only list in the object, e.g. {"success": true,
+		// "limit": 2, "snapshots": [...]} or {"methods": [...]}.
+		var only []any
+		count := 0
+		for _, inner := range t {
+			if s, ok := inner.([]any); ok {
+				only = s
+				count++
+			}
+		}
+		if count == 1 {
+			return only
+		}
 	}
 	return nil
 }

@@ -7,6 +7,21 @@ description: |-
 
 # Release Notes
 
+## 1.3.0
+
+Full service coverage through the public User API and the official Go SDK
+(`hitechcloud-sdk/sdk/go/v2`): **47 resources, 61 data sources**.
+
+- Order and manage services: `hitechcloud_service` (any product),
+  `hitechcloud_cloud_server`, `hitechcloud_dedicated_server`,
+  `hitechcloud_gpu_server`, `hitechcloud_storage_service`, `hitechcloud_hosting`,
+  `hitechcloud_license`, `hitechcloud_domain`, `hitechcloud_ssl_certificate`.
+  These create **billable orders** on production (`pay_with_balance` pays from
+  credit). Destroy sends a cancellation request; nothing is deleted instantly.
+- `ote = true` targets the OTE sandbox, where every write is simulated.
+- Write requests use JSON bodies (fixes parameters ignored by the API), retry
+  on 429. See the CHANGELOG for details.
+
 ## 1.0.0
 
 First stable release of the HiTechCloud Terraform provider, covering the
