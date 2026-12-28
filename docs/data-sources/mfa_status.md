@@ -3,10 +3,10 @@
 page_title: "hitechcloud_mfa_status Data Source - hitechcloud"
 subcategory: ""
 description: |-
-  Reads MFA state of a user: passkey status and credentials, email MFA status and codes (GET /api/passkeyv2/status/{user_type}/{user_id}, /passkeyv2/credentials/{user_type}/{user_id}, /email_mfa_v2/status/{user_type}/{user_id}, /email_mfa_v2/list/{user_type}/{user_id}).
+  Deprecated. The Passkey v2 / Email MFA v2 routes (passkeyv2/*, email_mfa_v2/*) are not part of the HiTechCloud User API, so reading this data source fails with a clear error instead of calling a missing endpoint. It will be removed in v2.
 ---
 
-Reads MFA state of a user: passkey status and credentials, email MFA status and codes (`GET /api/passkeyv2/status/{user_type}/{user_id}`, `/passkeyv2/credentials/{user_type}/{user_id}`, `/email_mfa_v2/status/{user_type}/{user_id}`, `/email_mfa_v2/list/{user_type}/{user_id}`).
+**Deprecated.** The Passkey v2 / Email MFA v2 routes (`passkeyv2/*`, `email_mfa_v2/*`) are not part of the HiTechCloud User API, so reading this data source fails with a clear error instead of calling a missing endpoint. It will be removed in v2.
 
 ## Example Usage
 

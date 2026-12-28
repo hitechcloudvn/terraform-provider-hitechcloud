@@ -11,7 +11,6 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/types"
 
 	"github.com/hitechcloudvn/terraform-provider-hitechcloud/client"
-	"github.com/hitechcloudvn/terraform-provider-hitechcloud/resource/common"
 )
 
 var (
@@ -54,10 +53,10 @@ func (d *pbsDataSource) Metadata(_ context.Context, req datasource.MetadataReque
 
 func (d *pbsDataSource) Schema(_ context.Context, _ datasource.SchemaRequest, resp *datasource.SchemaResponse) {
 	resp.Schema = schema.Schema{
-		MarkdownDescription: "Reads a Proxmox Backup Server (PBS) service: connection info, " +
-			"credentials, usage metrics and snapshots " +
-			"(`GET /api/service/{id}/pbs`, `/pbs/credentials`, `/pbs/usage`, `/pbs/metrics`, " +
-			"`/pbs/snapshots`, `/pbs/groups`).",
+		MarkdownDescription: "**Deprecated.** The PBS routes (`service/{id}/pbs*`) are not part of the " +
+			"HiTechCloud User API, so reading this data source fails with a clear error instead of calling " +
+			"a missing endpoint. Manage Proxmox Backup in the client area. It will be removed in v2.",
+		DeprecationMessage: pbsNotAvailable,
 		Attributes: map[string]schema.Attribute{
 			"id": schema.StringAttribute{
 				Computed:            true,
@@ -109,70 +108,17 @@ func (d *pbsDataSource) Configure(_ context.Context, req datasource.ConfigureReq
 	d.client = cli
 }
 
+// pbsNotAvailable explains why the PBS data source no longer reads anything.
+const pbsNotAvailable = "Proxmox Backup (service/{id}/pbs*) is not available in the HiTechCloud User API; " +
+	"manage backups in the client area. This data source will be removed in v2."
+
 func (d *pbsDataSource) Read(ctx context.Context, req datasource.ReadRequest, resp *datasource.ReadResponse) {
 	var data pbsModel
 	resp.Diagnostics.Append(req.Config.Get(ctx, &data)...)
 	if resp.Diagnostics.HasError() {
 		return
 	}
-
-	serviceID := data.ServiceID.ValueString()
-	data.ID = types.StringValue(serviceID)
-
-	if info, err := d.client.GetPBSConnectionInfo(ctx, serviceID); err == nil {
-		data.Endpoint = common.StringOrNull(client.FirstString(info, "endpoint", "host", "hostname", "url"))
-		data.Username = common.StringOrNull(client.FirstString(info, "username", "user"))
-		data.Namespace = common.StringOrNull(client.FirstString(info, "namespace", "ns"))
-	}
-	if creds, err := d.client.GetPBSCredentials(ctx, serviceID); err == nil {
-		if data.Username.IsNull() {
-			data.Username = common.StringOrNull(client.FirstString(creds, "username", "user"))
-		}
-	}
-	if usage, err := d.client.GetPBSUsage(ctx, serviceID); err == nil {
-		data.Usage = common.MapStrings(client.StringMap(usage))
-	}
-	if metrics, err := d.client.GetPBSMetrics(ctx, serviceID, ""); err == nil {
-		data.Metrics = common.MapStrings(client.StringMap(metrics))
-	}
-
-	snaps, err := d.client.ListPBSSnapshots(ctx, serviceID, "")
-	if err != nil {
-		resp.Diagnostics.AddError("Error reading PBS snapshots", err.Error())
-		return
-	}
-	data.Snapshots = make([]pbsSnapshot, 0, len(snaps))
-	for _, item := range snaps {
-		m, ok := client.AsMap(item)
-		if !ok {
-			continue
-		}
-		entry := pbsSnapshot{
-			ID:        common.StringOrNull(client.FirstString(m, "id", "snapshot", "uid")),
-			Group:     common.StringOrNull(client.FirstString(m, "group", "backup_group")),
-			BackupID:  common.StringOrNull(client.FirstString(m, "backup_id", "backup-id", "vmid")),
-			CreatedAt: common.StringOrNull(client.FirstString(m, "created_at", "created", "time", "ctime")),
-		}
-		if s := client.FirstInt64(m, "size"); s != 0 {
-			entry.Size = types.Int64Value(s)
-		} else if raw, exists := m["size"]; exists && raw == nil {
-			entry.Size = types.Int64Null()
-		}
-		data.Snapshots = append(data.Snapshots, entry)
-	}
-
-	groups := []string{}
-	if list, err := d.client.ListPBSGroups(ctx, serviceID); err == nil {
-		for _, g := range list {
-			if s := client.FirstString(g, "group", "name", "id"); s != "" {
-				groups = append(groups, s)
-			}
-		}
-	}
-	data.Groups = make([]types.String, 0, len(groups))
-	for _, g := range groups {
-		data.Groups = append(data.Groups, types.StringValue(g))
-	}
-
-	resp.Diagnostics.Append(resp.State.Set(ctx, &data)...)
+	// The PBS routes are not part of the User API: fail clearly instead of
+	// calling endpoints that always answer 404.
+	resp.Diagnostics.AddError("hitechcloud_pbs is not available", pbsNotAvailable)
 }

@@ -10,54 +10,70 @@ import (
 
 // GetPBSConnectionInfo returns the PBS connection info
 // (GET /api/service/:id/pbs). Contains no secrets.
+//
+// Deprecated: not available in the HiTechCloud User API; returns ErrEndpointNotAvailable without a request.
 func (c *Client) GetPBSConnectionInfo(ctx context.Context, serviceID string) (map[string]any, error) {
-	return c.getMap(ctx, "/api/service/"+PathEscape(serviceID)+"/pbs", nil)
+	return nil, notAvailable("GetPBSConnectionInfo", "GET service/{id}/pbs", "manage it in the client area")
 }
 
 // GetPBSCredentials returns the PBS credentials including secrets
 // (GET /api/service/:id/pbs/credentials).
+//
+// Deprecated: not available in the HiTechCloud User API; returns ErrEndpointNotAvailable without a request.
 func (c *Client) GetPBSCredentials(ctx context.Context, serviceID string) (map[string]any, error) {
-	return c.getMap(ctx, "/api/service/"+PathEscape(serviceID)+"/pbs/credentials", nil)
+	return nil, notAvailable("GetPBSCredentials", "GET service/{id}/pbs/credentials", "manage it in the client area")
 }
 
 // GetPBSUsage returns backup usage (GET /api/service/:id/pbs/usage).
+//
+// Deprecated: not available in the HiTechCloud User API; returns ErrEndpointNotAvailable without a request.
 func (c *Client) GetPBSUsage(ctx context.Context, serviceID string) (map[string]any, error) {
-	return c.getMap(ctx, "/api/service/"+PathEscape(serviceID)+"/pbs/usage", nil)
+	return nil, notAvailable("GetPBSUsage", "GET service/{id}/pbs/usage", "manage it in the client area")
 }
 
 // GetPBSMetrics returns backup metrics (GET /api/service/:id/pbs/metrics).
+//
+// Deprecated: not available in the HiTechCloud User API; returns ErrEndpointNotAvailable without a request.
 func (c *Client) GetPBSMetrics(ctx context.Context, serviceID, keys string) (map[string]any, error) {
-	return c.getMap(ctx, "/api/service/"+PathEscape(serviceID)+"/pbs/metrics", Query("keys", keys))
+	return nil, notAvailable("GetPBSMetrics", "GET service/{id}/pbs/metrics", "manage it in the client area")
 }
 
 // ListPBSSnapshots lists PBS snapshots (GET /api/service/:id/pbs/snapshots).
+//
+// Deprecated: not available in the HiTechCloud User API; returns ErrEndpointNotAvailable without a request.
 func (c *Client) ListPBSSnapshots(ctx context.Context, serviceID, limit string) ([]any, error) {
-	return c.getList(ctx, "/api/service/"+PathEscape(serviceID)+"/pbs/snapshots", Query("limit", limit))
+	return nil, notAvailable("ListPBSSnapshots", "GET service/{id}/pbs/snapshots", "manage it in the client area")
 }
 
 // ListPBSGroups lists backup groups (GET /api/service/:id/pbs/groups).
+//
+// Deprecated: not available in the HiTechCloud User API; returns ErrEndpointNotAvailable without a request.
 func (c *Client) ListPBSGroups(ctx context.Context, serviceID string) ([]any, error) {
-	return c.getList(ctx, "/api/service/"+PathEscape(serviceID)+"/pbs/groups", nil)
+	return nil, notAvailable("ListPBSGroups", "GET service/{id}/pbs/groups", "manage it in the client area")
 }
 
 // ChangePBSPassword changes the PBS user password
 // (POST /api/service/:id/pbs/password).
+//
+// Deprecated: not available in the HiTechCloud User API; returns ErrEndpointNotAvailable without a request.
 func (c *Client) ChangePBSPassword(ctx context.Context, serviceID, password string) error {
-	_, err := c.postMap(ctx, "/api/service/"+PathEscape(serviceID)+"/pbs/password", Query("password", password))
-	return err
+	return notAvailable("ChangePBSPassword", "POST service/{id}/pbs/password", "manage it in the client area")
 }
 
 // RotatePBSToken rotates the PBS API token and returns the new secret
 // (POST /api/service/:id/pbs/token).
+//
+// Deprecated: not available in the HiTechCloud User API; returns ErrEndpointNotAvailable without a request.
 func (c *Client) RotatePBSToken(ctx context.Context, serviceID string) (map[string]any, error) {
-	return c.postMap(ctx, "/api/service/"+PathEscape(serviceID)+"/pbs/token", nil)
+	return nil, notAvailable("RotatePBSToken", "POST service/{id}/pbs/token", "manage it in the client area")
 }
 
 // RevokePBSToken revokes the PBS API token
 // (DELETE /api/service/:id/pbs/token).
+//
+// Deprecated: not available in the HiTechCloud User API; returns ErrEndpointNotAvailable without a request.
 func (c *Client) RevokePBSToken(ctx context.Context, serviceID string) error {
-	_, err := c.deleteMap(ctx, "/api/service/"+PathEscape(serviceID)+"/pbs/token", nil)
-	return err
+	return notAvailable("RevokePBSToken", "DELETE service/{id}/pbs/token", "manage it in the client area")
 }
 
 // Ceph S3 extras (folder "Ceph S3").

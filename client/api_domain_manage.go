@@ -16,9 +16,9 @@ func (c *Client) GetDomainEPPCode(ctx context.Context, domainID string) (map[str
 }
 
 // SyncDomain synchronises the domain with the registrar
-// (GET /api/domain/:id/sync).
+// (POST /api/domain/:id/sync).
 func (c *Client) SyncDomain(ctx context.Context, domainID string) (map[string]any, error) {
-	return c.getMap(ctx, "/api/domain/"+PathEscape(domainID)+"/sync", nil)
+	return c.postMap(ctx, "/api/domain/"+PathEscape(domainID)+"/sync", nil)
 }
 
 // GetDomainContactInfo returns the registrant contact of a domain

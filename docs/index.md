@@ -12,6 +12,61 @@ through the official Go SDK (`github.com/hitechcloudvn/hitechcloud-sdk/sdk/go/v2
 JSON request bodies, automatic retry on HTTP 429 (honouring `Retry-After`) and on
 transient errors of read requests, typed API errors.
 
+## Installation
+
+The provider is **not on the Terraform Registry / OpenTofu Registry yet**, so
+`terraform init` cannot download `hitechcloudvn/hitechcloud` by itself. Install
+it from a [GitHub release](https://github.com/hitechcloudvn/terraform-provider-hitechcloud/releases)
+(zips for linux/darwin amd64+arm64 and windows/amd64, with `SHA256SUMS` and a
+GPG signature) in one of two ways.
+
+**Filesystem mirror (recommended; works with `terraform init` and lock files).**
+
+```sh
+VERSION=1.4.0
+OS_ARCH=linux_amd64   # darwin_arm64, darwin_amd64, linux_arm64, windows_amd64
+BASE=https://github.com/hitechcloudvn/terraform-provider-hitechcloud/releases/download/v$VERSION
+DIR=~/.terraform.d/plugins/registry.terraform.io/hitechcloudvn/hitechcloud/$VERSION/$OS_ARCH
+curl -fLO "$BASE/terraform-provider-hitechcloud_${VERSION}_${OS_ARCH}.zip"
+curl -fLO "$BASE/terraform-provider-hitechcloud_${VERSION}_SHA256SUMS"
+sha256sum --ignore-missing -c "terraform-provider-hitechcloud_${VERSION}_SHA256SUMS"
+mkdir -p "$DIR" && unzip -o "terraform-provider-hitechcloud_${VERSION}_${OS_ARCH}.zip" -d "$DIR"
+```
+
+`~/.terraform.d/plugins` is an implicit mirror, so the usual
+`source = "hitechcloudvn/hitechcloud"` now resolves locally. To keep other
+providers coming from the registry while forcing this one to the mirror, add to
+`~/.terraformrc` (`%APPDATA%/terraform.rc` on Windows):
+
+```hcl
+provider_installation {
+  filesystem_mirror {
+    path    = "/home/you/.terraform.d/plugins"
+    include = ["registry.terraform.io/hitechcloudvn/*"]
+  }
+  direct {
+    exclude = ["registry.terraform.io/hitechcloudvn/*"]
+  }
+}
+```
+
+OpenTofu uses the same layout under `registry.opentofu.org/hitechcloudvn/hitechcloud`.
+
+**Development override (quick local testing, skips `terraform init`).**
+Unzip the binary anywhere (or `make build`) and point Terraform at the folder:
+
+```hcl
+provider_installation {
+  dev_overrides {
+    "hitechcloudvn/hitechcloud" = "/path/to/folder/with/terraform-provider-hitechcloud"
+  }
+  direct {}
+}
+```
+
+Once the provider is published on the registries, plain `terraform init` will
+work and neither block is needed.
+
 ## Authentication
 
 Create a personal access token (`hbuat_...`) on my.hitechcloud.vn and export it:

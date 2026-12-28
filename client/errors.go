@@ -4,6 +4,7 @@ package client
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"strings"
@@ -114,4 +115,19 @@ func truncate(s string, n int) string {
 		return s
 	}
 	return s[:n] + "..."
+}
+
+// ErrEndpointNotAvailable is returned (wrapped) by client methods whose
+// endpoint is not part of the HiTechCloud User API (spec/openapi.json). Such
+// methods make no HTTP request; they are kept for source compatibility and
+// will be removed in a future major version. Test with errors.Is.
+var ErrEndpointNotAvailable = errors.New("not available in the HiTechCloud User API")
+
+// notAvailable builds the error returned by a method whose endpoint does not
+// exist in the User API. route is written without a leading slash.
+func notAvailable(method, route, hint string) error {
+	if hint != "" {
+		return fmt.Errorf("%s: %w (%s); %s", method, ErrEndpointNotAvailable, route, hint)
+	}
+	return fmt.Errorf("%s: %w (%s)", method, ErrEndpointNotAvailable, route)
 }

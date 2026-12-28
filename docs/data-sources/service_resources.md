@@ -3,10 +3,10 @@
 page_title: "hitechcloud_service_resources Data Source - hitechcloud"
 subcategory: ""
 description: |-
-  Reads the resource envelope of a service: allocated resources, available upgrade options, networks and images (GET /api/service/{id}/resources, /upgrade, /networks, /images).
+  Reads the resource envelope of a service: allocated resources, available upgrade options, networks and images (GET /api/service/{id}/resources, /upgrade, /networks). images is deprecated and always empty: the User API has no service/{id}/images route (use the VM ISO images of service/{id}/vms/{vmid}/images).
 ---
 
-Reads the resource envelope of a service: allocated resources, available upgrade options, networks and images (`GET /api/service/{id}/resources`, `/upgrade`, `/networks`, `/images`).
+Reads the resource envelope of a service: allocated resources, available upgrade options, networks and images (`GET /api/service/{id}/resources`, `/upgrade`, `/networks`). `images` is deprecated and always empty: the User API has no `service/{id}/images` route (use the VM ISO images of `service/{id}/vms/{vmid}/images`).
 
 ## Example Usage
 
@@ -26,7 +26,7 @@ data "hitechcloud_service_resources" "example" {
 ### Read-Only
 
 - `id` (String) The service ID (same as `service_id`).
-- `images` (Attributes List) Images available to the service. (see [below for nested schema](#nestedatt--images))
+- `images` (Attributes List, Deprecated) Deprecated, always empty (the User API has no `service/{id}/images` route). (see [below for nested schema](#nestedatt--images))
 - `networks` (Attributes List) Networks attached to the service. (see [below for nested schema](#nestedatt--networks))
 - `resources` (Map of String) Resource allocations of the service.
 - `upgrade_options` (Attributes List) Upgrade targets available for the service. (see [below for nested schema](#nestedatt--upgrade_options))
