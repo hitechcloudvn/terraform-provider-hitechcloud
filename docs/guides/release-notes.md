@@ -12,7 +12,7 @@ description: |-
 Every API call is now checked against the real User API specification. Fixed
 routes: domain sync (`POST`), server bandwidth, VM interface IPs. Deprecated
 (clear "not available in the HiTechCloud User API" diagnostic instead of a 404):
-data source `hitechcloud_pbs`, resource `hitechcloud_vm_rdns` (use
+data sources `hitechcloud_pbs` and `hitechcloud_mfa_status`, resource `hitechcloud_vm_rdns` (use
 `hitechcloud_rdns`), attribute `images` of `hitechcloud_service_resources`.
 Installation is from GitHub Releases until the provider is on the registries.
 
