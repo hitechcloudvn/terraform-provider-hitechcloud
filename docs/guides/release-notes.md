@@ -7,6 +7,15 @@ description: |-
 
 # Release Notes
 
+## 1.4.0
+
+Every API call is now checked against the real User API specification. Fixed
+routes: domain sync (`POST`), server bandwidth, VM interface IPs. Deprecated
+(clear "not available in the HiTechCloud User API" diagnostic instead of a 404):
+data source `hitechcloud_pbs`, resource `hitechcloud_vm_rdns` (use
+`hitechcloud_rdns`), attribute `images` of `hitechcloud_service_resources`.
+Installation is from GitHub Releases until the provider is on the registries.
+
 ## 1.3.0
 
 Full service coverage through the public User API and the official Go SDK

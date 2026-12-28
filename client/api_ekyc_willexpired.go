@@ -11,104 +11,128 @@ import (
 
 // StartEKYCSession starts a personal eKYC session
 // (GET /api/vneidekyc/ekyc/session).
+//
+// Deprecated: not available in the HiTechCloud User API; returns ErrEndpointNotAvailable without a request.
 func (c *Client) StartEKYCSession(ctx context.Context, clientID string) (map[string]any, error) {
-	return c.getMap(ctx, "/api/vneidekyc/ekyc/session", Query("client_id", clientID))
+	return nil, notAvailable("StartEKYCSession", "GET vneidekyc/ekyc/session", "manage it in the client area")
 }
 
 // GetEKYCSession returns one eKYC session
 // (GET /api/vneidekyc/ekyc/session/:session_hash).
+//
+// Deprecated: not available in the HiTechCloud User API; returns ErrEndpointNotAvailable without a request.
 func (c *Client) GetEKYCSession(ctx context.Context, sessionHash string) (map[string]any, error) {
-	return c.getMap(ctx, "/api/vneidekyc/ekyc/session/"+PathEscape(sessionHash), nil)
+	return nil, notAvailable("GetEKYCSession", "GET vneidekyc/ekyc/session/...", "manage it in the client area")
 }
 
 // ListEKYCSessions lists the eKYC sessions of a client
 // (GET /api/vneidekyc/ekyc/list/:client_id).
+//
+// Deprecated: not available in the HiTechCloud User API; returns ErrEndpointNotAvailable without a request.
 func (c *Client) ListEKYCSessions(ctx context.Context, clientID, limit string) ([]any, error) {
-	return c.getList(ctx, "/api/vneidekyc/ekyc/list/"+PathEscape(clientID), Query("limit", limit))
+	return nil, notAvailable("ListEKYCSessions", "GET vneidekyc/ekyc/list/...", "manage it in the client area")
 }
 
 // UploadEKYCFile uploads an eKYC document
 // (POST /api/vneidekyc/ekyc/:session_hash/upload).
+//
+// Deprecated: not available in the HiTechCloud User API; returns ErrEndpointNotAvailable without a request.
 func (c *Client) UploadEKYCFile(ctx context.Context, sessionHash, fileRole, file string) (map[string]any, error) {
-	return c.postMap(ctx, "/api/vneidekyc/ekyc/"+PathEscape(sessionHash)+"/upload",
-		Query("file_role", fileRole, "file", file))
+	return nil, notAvailable("UploadEKYCFile", "POST vneidekyc/ekyc/...", "manage it in the client area")
 }
 
 // SubmitEKYC submits an eKYC session for review
 // (POST /api/vneidekyc/ekyc/:session_hash/submit).
+//
+// Deprecated: not available in the HiTechCloud User API; returns ErrEndpointNotAvailable without a request.
 func (c *Client) SubmitEKYC(ctx context.Context, sessionHash string, params map[string]string) (map[string]any, error) {
-	return c.postMap(ctx, "/api/vneidekyc/ekyc/"+PathEscape(sessionHash)+"/submit", qmap(params))
+	return nil, notAvailable("SubmitEKYC", "POST vneidekyc/ekyc/...", "manage it in the client area")
 }
 
 // CancelEKYCSession cancels an eKYC session
 // (POST /api/vneidekyc/ekyc/:session_hash/cancel).
+//
+// Deprecated: not available in the HiTechCloud User API; returns ErrEndpointNotAvailable without a request.
 func (c *Client) CancelEKYCSession(ctx context.Context, sessionHash string) error {
-	_, err := c.postMap(ctx, "/api/vneidekyc/ekyc/"+PathEscape(sessionHash)+"/cancel", nil)
-	return err
+	return notAvailable("CancelEKYCSession", "POST vneidekyc/ekyc/...", "manage it in the client area")
 }
 
 // AcceptEKYCSession accepts an eKYC session (admin)
 // (POST /api/vneidekyc/ekyc/:session_hash/accept).
+//
+// Deprecated: not available in the HiTechCloud User API; returns ErrEndpointNotAvailable without a request.
 func (c *Client) AcceptEKYCSession(ctx context.Context, sessionHash, reviewNote string) error {
-	_, err := c.postMap(ctx, "/api/vneidekyc/ekyc/"+PathEscape(sessionHash)+"/accept", Query("review_note", reviewNote))
-	return err
+	return notAvailable("AcceptEKYCSession", "POST vneidekyc/ekyc/...", "manage it in the client area")
 }
 
 // RejectEKYCSession rejects an eKYC session (admin)
 // (POST /api/vneidekyc/ekyc/:session_hash/reject).
+//
+// Deprecated: not available in the HiTechCloud User API; returns ErrEndpointNotAvailable without a request.
 func (c *Client) RejectEKYCSession(ctx context.Context, sessionHash, rejectionReason, reviewNote string) error {
-	_, err := c.postMap(ctx, "/api/vneidekyc/ekyc/"+PathEscape(sessionHash)+"/reject",
-		Query("rejection_reason", rejectionReason, "review_note", reviewNote))
-	return err
+	return notAvailable("RejectEKYCSession", "POST vneidekyc/ekyc/...", "manage it in the client area")
 }
 
 // LookupOrganizationTaxCode looks up an organization by tax code
 // (POST /api/vneidekyc/org/lookup).
+//
+// Deprecated: not available in the HiTechCloud User API; returns ErrEndpointNotAvailable without a request.
 func (c *Client) LookupOrganizationTaxCode(ctx context.Context, taxCode string) (map[string]any, error) {
-	return c.postMap(ctx, "/api/vneidekyc/org/lookup", Query("tax_code", taxCode))
+	return nil, notAvailable("LookupOrganizationTaxCode", "POST vneidekyc/org/lookup", "manage it in the client area")
 }
 
 // StartOrganizationVerification starts organization verification
 // (POST /api/vneidekyc/org/start).
+//
+// Deprecated: not available in the HiTechCloud User API; returns ErrEndpointNotAvailable without a request.
 func (c *Client) StartOrganizationVerification(ctx context.Context, clientID, taxCode string) (map[string]any, error) {
-	return c.postMap(ctx, "/api/vneidekyc/org/start", Query("client_id", clientID, "tax_code", taxCode))
+	return nil, notAvailable("StartOrganizationVerification", "POST vneidekyc/org/start", "manage it in the client area")
 }
 
 // GetOrganization returns an organization verification record
 // (GET /api/vneidekyc/org/:org_hash).
+//
+// Deprecated: not available in the HiTechCloud User API; returns ErrEndpointNotAvailable without a request.
 func (c *Client) GetOrganization(ctx context.Context, orgHash string) (map[string]any, error) {
-	return c.getMap(ctx, "/api/vneidekyc/org/"+PathEscape(orgHash), nil)
+	return nil, notAvailable("GetOrganization", "GET vneidekyc/org/...", "manage it in the client area")
 }
 
 // AcceptOrganization accepts an organization verification (admin)
 // (POST /api/vneidekyc/org/:org_hash/accept).
+//
+// Deprecated: not available in the HiTechCloud User API; returns ErrEndpointNotAvailable without a request.
 func (c *Client) AcceptOrganization(ctx context.Context, orgHash string) error {
-	_, err := c.postMap(ctx, "/api/vneidekyc/org/"+PathEscape(orgHash)+"/accept", nil)
-	return err
+	return notAvailable("AcceptOrganization", "POST vneidekyc/org/...", "manage it in the client area")
 }
 
 // RejectOrganization rejects an organization verification (admin)
 // (POST /api/vneidekyc/org/:org_hash/reject).
+//
+// Deprecated: not available in the HiTechCloud User API; returns ErrEndpointNotAvailable without a request.
 func (c *Client) RejectOrganization(ctx context.Context, orgHash, rejectionReason string) error {
-	_, err := c.postMap(ctx, "/api/vneidekyc/org/"+PathEscape(orgHash)+"/reject", Query("rejection_reason", rejectionReason))
-	return err
+	return notAvailable("RejectOrganization", "POST vneidekyc/org/...", "manage it in the client area")
 }
 
 // UploadSignedPDF uploads a signed PDF (POST /api/vneidekyc/pdf/upload).
+//
+// Deprecated: not available in the HiTechCloud User API; returns ErrEndpointNotAvailable without a request.
 func (c *Client) UploadSignedPDF(ctx context.Context, clientID, docType, orgHash, file string) (map[string]any, error) {
-	return c.postMap(ctx, "/api/vneidekyc/pdf/upload",
-		Query("client_id", clientID, "doc_type", docType, "org_hash", orgHash, "file", file))
+	return nil, notAvailable("UploadSignedPDF", "POST vneidekyc/pdf/upload", "manage it in the client area")
 }
 
 // GetSignedPDF returns a signed PDF record (GET /api/vneidekyc/pdf/:pdf_hash).
+//
+// Deprecated: not available in the HiTechCloud User API; returns ErrEndpointNotAvailable without a request.
 func (c *Client) GetSignedPDF(ctx context.Context, pdfHash string) (map[string]any, error) {
-	return c.getMap(ctx, "/api/vneidekyc/pdf/"+PathEscape(pdfHash), nil)
+	return nil, notAvailable("GetSignedPDF", "GET vneidekyc/pdf/...", "manage it in the client area")
 }
 
 // GetClientVerificationStatus returns the verification status of a client
 // (GET /api/vneidekyc/client/:client_id/status).
+//
+// Deprecated: not available in the HiTechCloud User API; returns ErrEndpointNotAvailable without a request.
 func (c *Client) GetClientVerificationStatus(ctx context.Context, clientID string) (map[string]any, error) {
-	return c.getMap(ctx, "/api/vneidekyc/client/"+PathEscape(clientID)+"/status", nil)
+	return nil, notAvailable("GetClientVerificationStatus", "GET vneidekyc/client/...", "manage it in the client area")
 }
 
 // WillExpired (folder "WillExpired"): expiring services and renewals.

@@ -11,7 +11,6 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/types"
 
 	"github.com/hitechcloudvn/terraform-provider-hitechcloud/client"
-	"github.com/hitechcloudvn/terraform-provider-hitechcloud/resource/common"
 )
 
 var (
@@ -58,12 +57,10 @@ func (d *mfaStatusDataSource) Metadata(_ context.Context, req datasource.Metadat
 
 func (d *mfaStatusDataSource) Schema(_ context.Context, _ datasource.SchemaRequest, resp *datasource.SchemaResponse) {
 	resp.Schema = schema.Schema{
-		MarkdownDescription: "Reads MFA state of a user: passkey status and credentials, " +
-			"email MFA status and codes " +
-			"(`GET /api/passkeyv2/status/{user_type}/{user_id}`, " +
-			"`/passkeyv2/credentials/{user_type}/{user_id}`, " +
-			"`/email_mfa_v2/status/{user_type}/{user_id}`, " +
-			"`/email_mfa_v2/list/{user_type}/{user_id}`).",
+		MarkdownDescription: "**Deprecated.** The Passkey v2 / Email MFA v2 routes (`passkeyv2/*`, " +
+			"`email_mfa_v2/*`) are not part of the HiTechCloud User API, so reading this data source fails " +
+			"with a clear error instead of calling a missing endpoint. It will be removed in v2.",
+		DeprecationMessage: mfaStatusNotAvailable,
 		Attributes: map[string]schema.Attribute{
 			"id": schema.StringAttribute{
 				Computed:            true,
@@ -122,53 +119,15 @@ func (d *mfaStatusDataSource) Configure(_ context.Context, req datasource.Config
 	d.client = cli
 }
 
+// mfaStatusNotAvailable explains why hitechcloud_mfa_status no longer reads anything.
+const mfaStatusNotAvailable = "Passkey v2 / Email MFA v2 (passkeyv2/*, email_mfa_v2/*) are not available in the " +
+	"HiTechCloud User API; manage MFA in the client area. This data source will be removed in v2."
+
 func (d *mfaStatusDataSource) Read(ctx context.Context, req datasource.ReadRequest, resp *datasource.ReadResponse) {
 	var data mfaStatusModel
 	resp.Diagnostics.Append(req.Config.Get(ctx, &data)...)
 	if resp.Diagnostics.HasError() {
 		return
 	}
-
-	userType := data.UserType.ValueString()
-	userID := data.UserID.ValueString()
-	data.ID = types.StringValue(fmt.Sprintf("%s/%s", userType, userID))
-
-	if status, err := d.client.GetPasskeyMFAStatus(ctx, userType, userID); err == nil {
-		data.PasskeyStatus = common.MapStrings(client.StringMap(status))
-	}
-	if status, err := d.client.GetEmailMFAStatus(ctx, userType, userID); err == nil {
-		data.EmailMFAStatus = common.MapStrings(client.StringMap(status))
-	}
-	if creds, err := d.client.ListPasskeyCredentials(ctx, userType, userID); err == nil {
-		data.PasskeyCredentials = make([]passkeyRow, 0, len(creds))
-		for _, item := range creds {
-			m, ok := client.AsMap(item)
-			if !ok {
-				continue
-			}
-			data.PasskeyCredentials = append(data.PasskeyCredentials, passkeyRow{
-				ID:         common.StringOrNull(client.FirstString(m, "id", "credential_id")),
-				Name:       common.StringOrNull(client.FirstString(m, "name", "label", "title")),
-				CreatedAt:  common.StringOrNull(client.FirstString(m, "created_at", "created")),
-				LastUsedAt: common.StringOrNull(client.FirstString(m, "last_used_at", "last_used")),
-			})
-		}
-	}
-	if codes, err := d.client.ListEmailMFACodes(ctx, userType, userID); err == nil {
-		data.EmailMFACodes = make([]mfaCodeRow, 0, len(codes))
-		for _, item := range codes {
-			m, ok := client.AsMap(item)
-			if !ok {
-				continue
-			}
-			data.EmailMFACodes = append(data.EmailMFACodes, mfaCodeRow{
-				ID:        common.StringOrNull(client.FirstString(m, "id", "code_id")),
-				Purpose:   common.StringOrNull(client.FirstString(m, "purpose", "type")),
-				Status:    common.StringOrNull(client.FirstString(m, "status", "state")),
-				CreatedAt: common.StringOrNull(client.FirstString(m, "created_at", "created")),
-			})
-		}
-	}
-
-	resp.Diagnostics.Append(resp.State.Set(ctx, &data)...)
+	resp.Diagnostics.AddError("hitechcloud_mfa_status is not available", mfaStatusNotAvailable)
 }

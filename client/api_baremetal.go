@@ -149,9 +149,10 @@ func (c *Client) ListServerStock(ctx context.Context) ([]any, error) {
 	return c.getList(ctx, "/api/serverstock", nil)
 }
 
-// GetBandwidthGraphs returns bandwidth graphs (GET /api/service/:id/bandwidth-graphs).
+// GetBandwidthGraphs returns the bandwidth data of a server
+// (GET /api/service/:id/bandwidth; the User API has no separate graphs route).
 func (c *Client) GetBandwidthGraphs(ctx context.Context, serviceID string) (map[string]any, error) {
-	return c.getMap(ctx, "/api/service/"+PathEscape(serviceID)+"/bandwidth-graphs", nil)
+	return c.getMap(ctx, "/api/service/"+PathEscape(serviceID)+"/bandwidth", nil)
 }
 
 // GetBandwidthUsage returns bandwidth usage (GET /api/service/:id/bandwidth).

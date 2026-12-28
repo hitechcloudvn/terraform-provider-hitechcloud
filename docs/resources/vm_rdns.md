@@ -3,10 +3,10 @@
 page_title: "hitechcloud_vm_rdns Resource - hitechcloud"
 subcategory: ""
 description: |-
-  Manages the reverse DNS (PTR) record of a VM IP address (POST /api/service/{id}/vms/{vmid}/rdns). Destroying the resource clears the PTR record.
+  Deprecated. The User API has no VM-level rDNS route (service/{id}/vms/{vmid}/rdns); use hitechcloud_rdns (service/{id}/rdns). Create/update fail with a clear error; existing state is kept on refresh and dropped on destroy.
 ---
 
-Manages the reverse DNS (PTR) record of a VM IP address (`POST /api/service/{id}/vms/{vmid}/rdns`). Destroying the resource clears the PTR record.
+**Deprecated.** The User API has no VM-level rDNS route (`service/{id}/vms/{vmid}/rdns`); use `hitechcloud_rdns` (`service/{id}/rdns`). Create/update fail with a clear error; existing state is kept on refresh and dropped on destroy.
 
 ## Example Usage
 

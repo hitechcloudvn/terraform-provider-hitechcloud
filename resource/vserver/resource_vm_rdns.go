@@ -11,10 +11,8 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"
-	"github.com/hashicorp/terraform-plugin-framework/types"
 
 	"github.com/hitechcloudvn/terraform-provider-hitechcloud/client"
-	"github.com/hitechcloudvn/terraform-provider-hitechcloud/resource/common"
 )
 
 var (
@@ -32,13 +30,9 @@ type vmRDNSResource struct {
 	client *client.Client
 }
 
-type vmRDNSModel struct {
-	ID        types.String `tfsdk:"id"`
-	ServiceID types.String `tfsdk:"service_id"`
-	VMID      types.String `tfsdk:"vm_id"`
-	IP        types.String `tfsdk:"ip"`
-	Hostname  types.String `tfsdk:"hostname"`
-}
+// vmRDNSNotAvailable explains why hitechcloud_vm_rdns no longer manages anything.
+const vmRDNSNotAvailable = "VM-level reverse DNS (service/{id}/vms/{vmid}/rdns) is not available in the " +
+	"HiTechCloud User API; use the hitechcloud_rdns resource (service/{id}/rdns). This resource will be removed in v2."
 
 func (r *vmRDNSResource) Metadata(_ context.Context, req resource.MetadataRequest, resp *resource.MetadataResponse) {
 	resp.TypeName = req.ProviderTypeName + "_vm_rdns"
@@ -46,9 +40,10 @@ func (r *vmRDNSResource) Metadata(_ context.Context, req resource.MetadataReques
 
 func (r *vmRDNSResource) Schema(_ context.Context, _ resource.SchemaRequest, resp *resource.SchemaResponse) {
 	resp.Schema = schema.Schema{
-		MarkdownDescription: "Manages the reverse DNS (PTR) record of a VM IP address " +
-			"(`POST /api/service/{id}/vms/{vmid}/rdns`). Destroying the resource clears " +
-			"the PTR record.",
+		MarkdownDescription: "**Deprecated.** The User API has no VM-level rDNS route " +
+			"(`service/{id}/vms/{vmid}/rdns`); use `hitechcloud_rdns` (`service/{id}/rdns`). " +
+			"Create/update fail with a clear error; existing state is kept on refresh and dropped on destroy.",
+		DeprecationMessage: vmRDNSNotAvailable,
 		Attributes: map[string]schema.Attribute{
 			"id": schema.StringAttribute{
 				Computed:            true,
@@ -101,88 +96,23 @@ func (r *vmRDNSResource) Configure(_ context.Context, req resource.ConfigureRequ
 	r.client = cli
 }
 
-func (r *vmRDNSResource) Create(ctx context.Context, req resource.CreateRequest, resp *resource.CreateResponse) {
-	var plan vmRDNSModel
-	resp.Diagnostics.Append(req.Plan.Get(ctx, &plan)...)
-	if resp.Diagnostics.HasError() {
-		return
-	}
-
-	if err := r.client.SetVMRDNS(ctx,
-		plan.ServiceID.ValueString(),
-		plan.VMID.ValueString(),
-		plan.IP.ValueString(),
-		plan.Hostname.ValueString(),
-	); err != nil {
-		resp.Diagnostics.AddError("Error setting VM reverse DNS", err.Error())
-		return
-	}
-
-	plan.ID = types.StringValue(fmt.Sprintf("%s/%s/%s",
-		plan.ServiceID.ValueString(), plan.VMID.ValueString(), plan.IP.ValueString()))
-	resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
+func (r *vmRDNSResource) Create(_ context.Context, _ resource.CreateRequest, resp *resource.CreateResponse) {
+	resp.Diagnostics.AddError("hitechcloud_vm_rdns is not available", vmRDNSNotAvailable)
 }
 
-func (r *vmRDNSResource) Read(ctx context.Context, req resource.ReadRequest, resp *resource.ReadResponse) {
-	var state vmRDNSModel
-	resp.Diagnostics.Append(req.State.Get(ctx, &state)...)
-	if resp.Diagnostics.HasError() {
-		return
-	}
-
-	records, err := r.client.GetVMRDNS(ctx, state.ServiceID.ValueString(), state.VMID.ValueString())
-	if err != nil {
-		if client.IsNotFound(err) {
-			resp.State.RemoveResource(ctx)
-			return
-		}
-		resp.Diagnostics.AddError("Error reading VM reverse DNS", err.Error())
-		return
-	}
-	for _, rec := range records {
-		if rec.IP == state.IP.ValueString() {
-			state.Hostname = common.StringOrNull(rec.Hostname)
-			resp.Diagnostics.Append(resp.State.Set(ctx, &state)...)
-			return
-		}
-	}
-	resp.State.RemoveResource(ctx)
+// Read keeps the existing state (with a warning) so configurations created
+// before v1.4.0 can still be planned and removed.
+func (r *vmRDNSResource) Read(_ context.Context, _ resource.ReadRequest, resp *resource.ReadResponse) {
+	resp.Diagnostics.AddWarning("hitechcloud_vm_rdns is not available", vmRDNSNotAvailable)
 }
 
-func (r *vmRDNSResource) Update(ctx context.Context, req resource.UpdateRequest, resp *resource.UpdateResponse) {
-	var plan vmRDNSModel
-	resp.Diagnostics.Append(req.Plan.Get(ctx, &plan)...)
-	if resp.Diagnostics.HasError() {
-		return
-	}
-
-	if err := r.client.SetVMRDNS(ctx,
-		plan.ServiceID.ValueString(),
-		plan.VMID.ValueString(),
-		plan.IP.ValueString(),
-		plan.Hostname.ValueString(),
-	); err != nil {
-		resp.Diagnostics.AddError("Error updating VM reverse DNS", err.Error())
-		return
-	}
-	resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
+func (r *vmRDNSResource) Update(_ context.Context, _ resource.UpdateRequest, resp *resource.UpdateResponse) {
+	resp.Diagnostics.AddError("hitechcloud_vm_rdns is not available", vmRDNSNotAvailable)
 }
 
-func (r *vmRDNSResource) Delete(ctx context.Context, req resource.DeleteRequest, resp *resource.DeleteResponse) {
-	var state vmRDNSModel
-	resp.Diagnostics.Append(req.State.Get(ctx, &state)...)
-	if resp.Diagnostics.HasError() {
-		return
-	}
-
-	if err := r.client.SetVMRDNS(ctx,
-		state.ServiceID.ValueString(),
-		state.VMID.ValueString(),
-		state.IP.ValueString(),
-		"",
-	); err != nil && !client.IsNotFound(err) {
-		resp.Diagnostics.AddError("Error clearing VM reverse DNS", err.Error())
-	}
+// Delete only removes the resource from the state: there is no API to call.
+func (r *vmRDNSResource) Delete(_ context.Context, _ resource.DeleteRequest, resp *resource.DeleteResponse) {
+	resp.Diagnostics.AddWarning("hitechcloud_vm_rdns removed from state only", vmRDNSNotAvailable)
 }
 
 func (r *vmRDNSResource) ImportState(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse) {

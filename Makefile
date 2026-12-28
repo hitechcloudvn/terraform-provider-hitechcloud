@@ -1,5 +1,5 @@
 PROVIDER_NAME := terraform-provider-hitechcloud
-VERSION ?= 1.3.0
+VERSION ?= 1.4.0
 GOFMT_FILES := $(shell find . -name '*.go' -not -path './vendor/*')
 
 default: build

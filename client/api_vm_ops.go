@@ -4,6 +4,7 @@ package client
 
 import (
 	"context"
+	"fmt"
 )
 
 // VM lifecycle and management across the Virtualizor / Cloud GPU / Cloud
@@ -101,9 +102,10 @@ func (c *Client) ChangeVMSSHKey(ctx context.Context, serviceID, vmID string, par
 }
 
 // ChangeVMHostname renames the VM (POST /api/service/:id/vms/:vmid/hostname).
+//
+// Deprecated: not available in the HiTechCloud User API; returns ErrEndpointNotAvailable without a request.
 func (c *Client) ChangeVMHostname(ctx context.Context, serviceID, vmID, hostname string) error {
-	_, err := c.postMap(ctx, "/api/service/"+PathEscape(serviceID)+"/vms/"+PathEscape(vmID)+"/hostname", Query("hostname", hostname))
-	return err
+	return notAvailable("ChangeVMHostname", "POST service/{id}/vms/{vmid}/hostname", "")
 }
 
 // ListVMIPPools lists IP pools available to a VM
@@ -130,57 +132,62 @@ func (c *Client) ListVMIPs(ctx context.Context, serviceID, vmID string) ([]any, 
 }
 
 // AssignVMIP assigns an IP to a VM (POST /api/service/:id/vms/:vmid/ips).
+//
+// Deprecated: not available in the HiTechCloud User API; returns ErrEndpointNotAvailable without a request.
 func (c *Client) AssignVMIP(ctx context.Context, serviceID, vmID, ipID, interfaceID string) error {
-	_, err := c.postMap(ctx, "/api/service/"+PathEscape(serviceID)+"/vms/"+PathEscape(vmID)+"/ips",
-		Query("ipid", ipID, "interfaceid", interfaceID))
-	return err
+	return notAvailable("AssignVMIP", "POST service/{id}/vms/{vmid}/ips", "IPs are listed with ListVMIPs; add or remove them in the client area")
 }
 
 // RemoveVMIP removes an IP from a VM (DELETE /api/service/:id/vms/:vmid/ips/:ipid).
+//
+// Deprecated: not available in the HiTechCloud User API; returns ErrEndpointNotAvailable without a request.
 func (c *Client) RemoveVMIP(ctx context.Context, serviceID, vmID, ipID, interfaceID string) error {
-	_, err := c.deleteMap(ctx, "/api/service/"+PathEscape(serviceID)+"/vms/"+PathEscape(vmID)+"/ips/"+PathEscape(ipID),
-		Query("interfaceid", interfaceID))
-	return err
+	return notAvailable("RemoveVMIP", "DELETE service/{id}/vms/{vmid}/ips/{ipid}", "IPs are listed with ListVMIPs; add or remove them in the client area")
 }
 
-// ListAvailableVMIPs lists IPs available to a VM interface
-// (GET /api/service/:id/vms/:vmid/interfaces/:iface/ips).
+// ListAvailableVMIPs lists the IPs of one VM interface
+// (GET /api/service/:id/vms/:vmid/ips?iface=:iface).
 func (c *Client) ListAvailableVMIPs(ctx context.Context, serviceID, vmID, iface string) ([]any, error) {
-	return c.getList(ctx, "/api/service/"+PathEscape(serviceID)+"/vms/"+PathEscape(vmID)+"/interfaces/"+PathEscape(iface)+"/ips", nil)
+	return c.getList(ctx, "/api/service/"+PathEscape(serviceID)+"/vms/"+PathEscape(vmID)+"/ips", Query("iface", iface))
 }
 
 // GetVMRDNS returns the rDNS of the VM's IPs
 // (GET /api/service/:id/vms/:vmid/rdns).
+//
+// Deprecated: not available in the HiTechCloud User API; returns ErrEndpointNotAvailable without a request.
 func (c *Client) GetVMRDNS(ctx context.Context, serviceID, vmID string) ([]RDNSRecord, error) {
-	var raw any
-	if err := c.Get(ctx, "/api/service/"+PathEscape(serviceID)+"/vms/"+PathEscape(vmID)+"/rdns", nil, &raw); err != nil {
-		return nil, err
-	}
-	return parseRDNS(raw), nil
+	return nil, notAvailable("GetVMRDNS", "GET service/{id}/vms/{vmid}/rdns", "use GetServiceRDNS/SetServiceRDNS (service/{id}/rdns, resource hitechcloud_rdns)")
 }
 
 // SetVMRDNS updates the rDNS of a VM IP
 // (POST /api/service/:id/vms/:vmid/rdns, IP as key and hostname as value).
+//
+// Deprecated: not available in the HiTechCloud User API; returns ErrEndpointNotAvailable without a request.
 func (c *Client) SetVMRDNS(ctx context.Context, serviceID, vmID, ip, hostname string) error {
-	q := Query()
-	q.Set(ip, hostname)
-	_, err := c.postMap(ctx, "/api/service/"+PathEscape(serviceID)+"/vms/"+PathEscape(vmID)+"/rdns", q)
-	return err
+	return notAvailable("SetVMRDNS", "POST service/{id}/vms/{vmid}/rdns", "use service rDNS (service/{id}/rdns, resource hitechcloud_rdns)")
 }
 
 // RebuildVMNetwork rebuilds the VM network configuration
 // (POST /api/service/:id/vms/:vmid/rebuild_network).
+//
+// Deprecated: not available in the HiTechCloud User API; returns ErrEndpointNotAvailable without a request.
 func (c *Client) RebuildVMNetwork(ctx context.Context, serviceID, vmID string, params map[string]string) error {
-	_, err := c.postMap(ctx, "/api/service/"+PathEscape(serviceID)+"/vms/"+PathEscape(vmID)+"/rebuild_network", qmap(params))
-	return err
+	return notAvailable("RebuildVMNetwork", "POST service/{id}/vms/{vmid}/rebuild_network", "")
 }
 
 // VM usage graphs (folder "Cloud Instance" / "Cloud Virtual Machine").
-// kind is one of cpu, net, disk, memory.
+// kind is one of cpu, net, memory (the User API has no disk graph).
 
 // GetVMUsageGraph returns a usage graph payload
 // (GET /api/service/:id/vms/:vmid/usage/:kind).
 func (c *Client) GetVMUsageGraph(ctx context.Context, serviceID, vmID, kind string) (map[string]any, error) {
+	switch kind {
+	case "cpu", "net", "memory":
+	case "disk":
+		return nil, notAvailable("GetVMUsageGraph", "GET service/{id}/vms/{vmid}/usage/disk", "graphs exist for cpu, net and memory")
+	default:
+		return nil, fmt.Errorf("GetVMUsageGraph: unknown usage kind %q (want cpu, net or memory)", kind)
+	}
 	return c.getMap(ctx, "/api/service/"+PathEscape(serviceID)+"/vms/"+PathEscape(vmID)+"/usage/"+PathEscape(kind), nil)
 }
 
@@ -191,29 +198,35 @@ func (c *Client) GetVMUsage(ctx context.Context, serviceID, vmID string) (map[st
 
 // ListVMDisks lists the disks attached to a VM
 // (GET /api/service/:id/vms/:vmid/storage).
+//
+// Deprecated: not available in the HiTechCloud User API; returns ErrEndpointNotAvailable without a request.
 func (c *Client) ListVMDisks(ctx context.Context, serviceID, vmID string) ([]any, error) {
-	return c.getList(ctx, "/api/service/"+PathEscape(serviceID)+"/vms/"+PathEscape(vmID)+"/storage", nil)
+	return nil, notAvailable("ListVMDisks", "GET service/{id}/vms/{vmid}/storage", "")
 }
 
 // ResizeVMDisk resizes a VM disk
 // (PUT /api/service/:id/vms/:vmid/storage/:diskid).
+//
+// Deprecated: not available in the HiTechCloud User API; returns ErrEndpointNotAvailable without a request.
 func (c *Client) ResizeVMDisk(ctx context.Context, serviceID, vmID, diskID, size string) error {
-	_, err := c.putMap(ctx, "/api/service/"+PathEscape(serviceID)+"/vms/"+PathEscape(vmID)+"/storage/"+PathEscape(diskID),
-		Query("size", size))
-	return err
+	return notAvailable("ResizeVMDisk", "PUT service/{id}/vms/{vmid}/storage/{diskid}", "resize by upgrading the service")
 }
 
 // ListServiceImages lists ISO images of a service
 // (GET /api/service/:id/images).
+//
+// Deprecated: not available in the HiTechCloud User API; returns ErrEndpointNotAvailable without a request.
 func (c *Client) ListServiceImages(ctx context.Context, serviceID string) ([]any, error) {
-	return c.getList(ctx, "/api/service/"+PathEscape(serviceID)+"/images", nil)
+	return nil, notAvailable("ListServiceImages", "GET service/{id}/images", "use ListVMImages (service/{id}/vms/{vmid}/images)")
 }
 
 // AddServiceImage registers an ISO image (POST /api/service/:id/images).
 // params accepts: label, file_url, min_memory, version, os, distro,
 // virtualization.
+//
+// Deprecated: not available in the HiTechCloud User API; returns ErrEndpointNotAvailable without a request.
 func (c *Client) AddServiceImage(ctx context.Context, serviceID string, params map[string]string) (map[string]any, error) {
-	return c.postMap(ctx, "/api/service/"+PathEscape(serviceID)+"/images", qmap(params))
+	return nil, notAvailable("AddServiceImage", "POST service/{id}/images", "use ListVMImages / MountVMImage (service/{id}/vms/{vmid}/images)")
 }
 
 // ListVMImages lists the ISO images mountable on a VM

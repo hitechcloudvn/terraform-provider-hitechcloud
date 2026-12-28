@@ -8,13 +8,68 @@ volumes, templates, clusters), DNS, domains, S3 storage, billing, account and
 portal utilities.
 
 - **Source address:** `hitechcloudvn/hitechcloud`
-- **Registry namespace:** `registry.terraform.io/hitechcloudvn/hitechcloud`
+- **Registry namespace:** `registry.terraform.io/hitechcloudvn/hitechcloud` (not published yet: see [Installation](#installation))
 - **Protocol:** Terraform Plugin Protocol 6
 
 ## Requirements
 
 - [Terraform](https://www.terraform.io/downloads.html) >= 1.0
 - [Go](https://golang.org/doc/install) >= 1.26 (for building from source)
+
+## Installation
+
+The provider is **not on the Terraform Registry / OpenTofu Registry yet**, so
+`terraform init` cannot download `hitechcloudvn/hitechcloud` by itself. Install
+it from a [GitHub release](https://github.com/hitechcloudvn/terraform-provider-hitechcloud/releases)
+(zips for linux/darwin amd64+arm64 and windows/amd64, with `SHA256SUMS` and a
+GPG signature) in one of two ways.
+
+**Filesystem mirror (recommended; works with `terraform init` and lock files).**
+
+```sh
+VERSION=1.4.0
+OS_ARCH=linux_amd64   # darwin_arm64, darwin_amd64, linux_arm64, windows_amd64
+BASE=https://github.com/hitechcloudvn/terraform-provider-hitechcloud/releases/download/v$VERSION
+DIR=~/.terraform.d/plugins/registry.terraform.io/hitechcloudvn/hitechcloud/$VERSION/$OS_ARCH
+curl -fLO "$BASE/terraform-provider-hitechcloud_${VERSION}_${OS_ARCH}.zip"
+curl -fLO "$BASE/terraform-provider-hitechcloud_${VERSION}_SHA256SUMS"
+sha256sum --ignore-missing -c "terraform-provider-hitechcloud_${VERSION}_SHA256SUMS"
+mkdir -p "$DIR" && unzip -o "terraform-provider-hitechcloud_${VERSION}_${OS_ARCH}.zip" -d "$DIR"
+```
+
+`~/.terraform.d/plugins` is an implicit mirror, so the usual
+`source = "hitechcloudvn/hitechcloud"` now resolves locally. To keep other
+providers coming from the registry while forcing this one to the mirror, add to
+`~/.terraformrc` (`%APPDATA%/terraform.rc` on Windows):
+
+```hcl
+provider_installation {
+  filesystem_mirror {
+    path    = "/home/you/.terraform.d/plugins"
+    include = ["registry.terraform.io/hitechcloudvn/*"]
+  }
+  direct {
+    exclude = ["registry.terraform.io/hitechcloudvn/*"]
+  }
+}
+```
+
+OpenTofu uses the same layout under `registry.opentofu.org/hitechcloudvn/hitechcloud`.
+
+**Development override (quick local testing, skips `terraform init`).**
+Unzip the binary anywhere (or `make build`) and point Terraform at the folder:
+
+```hcl
+provider_installation {
+  dev_overrides {
+    "hitechcloudvn/hitechcloud" = "/path/to/folder/with/terraform-provider-hitechcloud"
+  }
+  direct {}
+}
+```
+
+Once the provider is published on the registries, plain `terraform init` will
+work and neither block is needed.
 
 ## Authentication
 
@@ -41,7 +96,7 @@ terraform {
   required_providers {
     hitechcloud = {
       source  = "hitechcloudvn/hitechcloud"
-      version = "~> 1.3"
+      version = "~> 1.4"
     }
   }
 }
@@ -134,7 +189,7 @@ resource "hitechcloud_dns_record" "www" {
 | `hitechcloud_domain_forwarding` | URL forwarding (web redirect) of a domain |
 | `hitechcloud_service_autorenew` | Auto-renew flag of a service or domain |
 | `hitechcloud_vm_snapshot` | Proxmox VM snapshot |
-| `hitechcloud_vm_rdns` | Reverse DNS (PTR) of a VM IP |
+| `hitechcloud_vm_rdns` | **Deprecated** (no VM-level rDNS in the User API): use `hitechcloud_rdns` |
 | `hitechcloud_pve_rdns` | Reverse DNS (PTR) of a Proxmox service IP |
 | `hitechcloud_ipam_rdns` | Reverse DNS (PTR) of an IPAM address |
 | `hitechcloud_pve_backup` | Proxmox VE backup |
@@ -189,7 +244,7 @@ resource "hitechcloud_dns_record" "www" {
 | `hitechcloud_ticket_departments` | Support departments |
 | `hitechcloud_dnssec_keys` | DNSSEC keys and available flags of a domain |
 | `hitechcloud_domain_contact` | Domain contacts, EPP code, lock state |
-| `hitechcloud_pbs` | Proxmox Backup Server info, usage, snapshots |
+| `hitechcloud_pbs` | **Deprecated** (PBS routes are not in the User API; read fails with a clear error) |
 | `hitechcloud_s3_connection` | S3 connection info, credentials, usage |
 | `hitechcloud_pve` | Proxmox VE status, VMs, IPs, backups, snapshots |
 | `hitechcloud_ipam` | IPAM IPs, subnets and reverse DNS |
@@ -197,7 +252,7 @@ resource "hitechcloud_dns_record" "www" {
 | `hitechcloud_willexpired` | Expiring services/domains and invoices |
 | `hitechcloud_account_logs` | Account activity log |
 | `hitechcloud_locations` | Supported countries and states |
-| `hitechcloud_mfa_status` | Passkey / email MFA status of a user |
+| `hitechcloud_mfa_status` | **Deprecated** (Passkey/Email MFA v2 routes are not in the User API; read fails with a clear error) |
 | `hitechcloud_notifications` | Portal notifications |
 | `hitechcloud_statuses` | Service status entries |
 | `hitechcloud_news` | News and knowledgebase categories |

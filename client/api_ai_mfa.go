@@ -73,76 +73,91 @@ func (c *Client) ListAIFeaturedTemplates(ctx context.Context, serviceID string) 
 
 // GetPasskeyMFAStatus returns MFA status
 // (GET /api/passkeyv2/status/:user_type/:user_id).
+//
+// Deprecated: not available in the HiTechCloud User API; returns ErrEndpointNotAvailable without a request.
 func (c *Client) GetPasskeyMFAStatus(ctx context.Context, userType, userID string) (map[string]any, error) {
-	return c.getMap(ctx, "/api/passkeyv2/status/"+PathEscape(userType)+"/"+PathEscape(userID), nil)
+	return nil, notAvailable("GetPasskeyMFAStatus", "GET passkeyv2/status/...", "manage it in the client area")
 }
 
 // ListPasskeyCredentials lists passkey credentials
 // (GET /api/passkeyv2/credentials/:user_type/:user_id).
+//
+// Deprecated: not available in the HiTechCloud User API; returns ErrEndpointNotAvailable without a request.
 func (c *Client) ListPasskeyCredentials(ctx context.Context, userType, userID string) ([]any, error) {
-	return c.getList(ctx, "/api/passkeyv2/credentials/"+PathEscape(userType)+"/"+PathEscape(userID), nil)
+	return nil, notAvailable("ListPasskeyCredentials", "GET passkeyv2/credentials/...", "manage it in the client area")
 }
 
 // DeletePasskeyCredential removes a passkey credential
 // (POST /api/passkeyv2/credentials/:user_type/:user_id/delete).
+//
+// Deprecated: not available in the HiTechCloud User API; returns ErrEndpointNotAvailable without a request.
 func (c *Client) DeletePasskeyCredential(ctx context.Context, userType, userID, credentialID string) error {
-	_, err := c.postMap(ctx, "/api/passkeyv2/credentials/"+PathEscape(userType)+"/"+PathEscape(userID)+"/delete",
-		Query("credential_id", credentialID))
-	return err
+	return notAvailable("DeletePasskeyCredential", "POST passkeyv2/credentials/...", "manage it in the client area")
 }
 
 // SendPasskeyEmailOTP sends an email OTP (POST /api/passkeyv2/email_otp/send).
+//
+// Deprecated: not available in the HiTechCloud User API; returns ErrEndpointNotAvailable without a request.
 func (c *Client) SendPasskeyEmailOTP(ctx context.Context, userType, userID string) error {
-	_, err := c.postMap(ctx, "/api/passkeyv2/email_otp/send", Query("user_type", userType, "user_id", userID))
-	return err
+	return notAvailable("SendPasskeyEmailOTP", "POST passkeyv2/email_otp/send", "manage it in the client area")
 }
 
 // VerifyPasskeyEmailOTP verifies an email OTP
 // (POST /api/passkeyv2/email_otp/verify).
+//
+// Deprecated: not available in the HiTechCloud User API; returns ErrEndpointNotAvailable without a request.
 func (c *Client) VerifyPasskeyEmailOTP(ctx context.Context, userType, userID, code string) (map[string]any, error) {
-	return c.postMap(ctx, "/api/passkeyv2/email_otp/verify",
-		Query("user_type", userType, "user_id", userID, "code", code))
+	return nil, notAvailable("VerifyPasskeyEmailOTP", "POST passkeyv2/email_otp/verify", "manage it in the client area")
 }
 
 // DisablePasskeyMFA disables passkey MFA
 // (POST /api/passkeyv2/disable/:user_type/:user_id).
+//
+// Deprecated: not available in the HiTechCloud User API; returns ErrEndpointNotAvailable without a request.
 func (c *Client) DisablePasskeyMFA(ctx context.Context, userType, userID string) error {
-	_, err := c.postMap(ctx, "/api/passkeyv2/disable/"+PathEscape(userType)+"/"+PathEscape(userID), nil)
-	return err
+	return notAvailable("DisablePasskeyMFA", "POST passkeyv2/disable/...", "manage it in the client area")
 }
 
 // GetEmailMFAStatus returns email MFA status
 // (GET /api/email_mfa_v2/status/:user_type/:user_id).
+//
+// Deprecated: not available in the HiTechCloud User API; returns ErrEndpointNotAvailable without a request.
 func (c *Client) GetEmailMFAStatus(ctx context.Context, userType, userID string) (map[string]any, error) {
-	return c.getMap(ctx, "/api/email_mfa_v2/status/"+PathEscape(userType)+"/"+PathEscape(userID), nil)
+	return nil, notAvailable("GetEmailMFAStatus", "GET email_mfa_v2/status/...", "manage it in the client area")
 }
 
 // SendEmailMFACode sends a verification code (POST /api/email_mfa_v2/send).
+//
+// Deprecated: not available in the HiTechCloud User API; returns ErrEndpointNotAvailable without a request.
 func (c *Client) SendEmailMFACode(ctx context.Context, userType, userID, purpose string) error {
-	_, err := c.postMap(ctx, "/api/email_mfa_v2/send", Query("user_type", userType, "user_id", userID, "purpose", purpose))
-	return err
+	return notAvailable("SendEmailMFACode", "POST email_mfa_v2/send", "manage it in the client area")
 }
 
 // VerifyEmailMFACode verifies a code (POST /api/email_mfa_v2/verify).
+//
+// Deprecated: not available in the HiTechCloud User API; returns ErrEndpointNotAvailable without a request.
 func (c *Client) VerifyEmailMFACode(ctx context.Context, userType, userID, code, purpose string) (map[string]any, error) {
-	return c.postMap(ctx, "/api/email_mfa_v2/verify",
-		Query("user_type", userType, "user_id", userID, "code", code, "purpose", purpose))
+	return nil, notAvailable("VerifyEmailMFACode", "POST email_mfa_v2/verify", "manage it in the client area")
 }
 
 // ListEmailMFACodes lists active codes (GET /api/email_mfa_v2/list/:user_type/:user_id).
+//
+// Deprecated: not available in the HiTechCloud User API; returns ErrEndpointNotAvailable without a request.
 func (c *Client) ListEmailMFACodes(ctx context.Context, userType, userID string) ([]any, error) {
-	return c.getList(ctx, "/api/email_mfa_v2/list/"+PathEscape(userType)+"/"+PathEscape(userID), nil)
+	return nil, notAvailable("ListEmailMFACodes", "GET email_mfa_v2/list/...", "manage it in the client area")
 }
 
 // RevokeAllEmailMFACodes revokes every active code
 // (POST /api/email_mfa_v2/revokeall).
+//
+// Deprecated: not available in the HiTechCloud User API; returns ErrEndpointNotAvailable without a request.
 func (c *Client) RevokeAllEmailMFACodes(ctx context.Context, userType, userID string) error {
-	_, err := c.postMap(ctx, "/api/email_mfa_v2/revokeall", Query("user_type", userType, "user_id", userID))
-	return err
+	return notAvailable("RevokeAllEmailMFACodes", "POST email_mfa_v2/revokeall", "manage it in the client area")
 }
 
 // DisableEmailMFA disables email MFA (POST /api/email_mfa_v2/disable).
+//
+// Deprecated: not available in the HiTechCloud User API; returns ErrEndpointNotAvailable without a request.
 func (c *Client) DisableEmailMFA(ctx context.Context, userType, userID string) error {
-	_, err := c.postMap(ctx, "/api/email_mfa_v2/disable", Query("user_type", userType, "user_id", userID))
-	return err
+	return notAvailable("DisableEmailMFA", "POST email_mfa_v2/disable", "manage it in the client area")
 }

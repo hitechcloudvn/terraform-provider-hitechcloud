@@ -3,10 +3,10 @@
 page_title: "hitechcloud_pbs Data Source - hitechcloud"
 subcategory: ""
 description: |-
-  Reads a Proxmox Backup Server (PBS) service: connection info, credentials, usage metrics and snapshots (GET /api/service/{id}/pbs, /pbs/credentials, /pbs/usage, /pbs/metrics, /pbs/snapshots, /pbs/groups).
+  Deprecated. The PBS routes (service/{id}/pbs*) are not part of the HiTechCloud User API, so reading this data source fails with a clear error instead of calling a missing endpoint. Manage Proxmox Backup in the client area. It will be removed in v2.
 ---
 
-Reads a Proxmox Backup Server (PBS) service: connection info, credentials, usage metrics and snapshots (`GET /api/service/{id}/pbs`, `/pbs/credentials`, `/pbs/usage`, `/pbs/metrics`, `/pbs/snapshots`, `/pbs/groups`).
+**Deprecated.** The PBS routes (`service/{id}/pbs*`) are not part of the HiTechCloud User API, so reading this data source fails with a clear error instead of calling a missing endpoint. Manage Proxmox Backup in the client area. It will be removed in v2.
 
 ## Example Usage
 

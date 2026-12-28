@@ -1,5 +1,40 @@
 # Changelog
 
+## 1.4.0 (December 29, 2026)
+
+Every request the provider sends is now checked against the real User API
+specification (`spec/openapi.json`, the production `https://api.hitechcloud.vn/openapi.json`,
+297 paths). 47 client calls used routes or HTTP methods that the API does not
+have (they always answered 404/405).
+
+BUG FIXES:
+
+* Domain sync uses `POST domain/{id}/sync` (was `GET`, HTTP 405).
+* Bandwidth of a server uses `GET service/{id}/bandwidth` (`bandwidth-graphs` does not exist).
+* Interface IPs of a VM use `GET service/{id}/vms/{vmid}/ips?iface=...`.
+* VM usage graphs accept `cpu`, `net`, `memory` (the API has no `disk` graph).
+
+DEPRECATIONS (kept for compatibility, removed in v2; no request is sent, a clear
+"not available in the HiTechCloud User API" error/diagnostic is returned):
+
+* Data sources `hitechcloud_pbs` (Proxmox Backup, `service/{id}/pbs*`) and `hitechcloud_mfa_status`
+  (`passkeyv2/*`, `email_mfa_v2/*`): reading them fails with that diagnostic.
+* Resource `hitechcloud_vm_rdns` (`service/{id}/vms/{vmid}/rdns`): create/update fail; refresh keeps the
+  state and destroy only removes it from state. Use `hitechcloud_rdns` (`service/{id}/rdns`).
+* Attribute `images` of data source `hitechcloud_service_resources` (`service/{id}/images`): always empty.
+* Client methods for PBS, VM disks/storage, service images, VM hostname, VM IP assign/remove, VM rDNS,
+  network rebuild, Passkey/Email MFA v2 and VNeID eKYC return `client.ErrEndpointNotAvailable`.
+
+DOCUMENTATION:
+
+* Installation from GitHub Releases (filesystem mirror or `dev_overrides`): the provider is not on the
+  Terraform/OpenTofu Registry yet.
+
+TESTS:
+
+* `TestClientPathsExistInSpec` calls every client method against a mock server and fails when a request
+  is not in `spec/openapi.json`.
+
 ## 1.3.0 (December 27, 2026)
 
 BREAKING CHANGES: none. Every existing resource and data source keeps its name

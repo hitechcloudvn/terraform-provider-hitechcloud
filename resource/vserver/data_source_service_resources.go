@@ -63,7 +63,8 @@ func (d *serviceResourcesDataSource) Schema(_ context.Context, _ datasource.Sche
 	resp.Schema = schema.Schema{
 		MarkdownDescription: "Reads the resource envelope of a service: allocated resources, " +
 			"available upgrade options, networks and images " +
-			"(`GET /api/service/{id}/resources`, `/upgrade`, `/networks`, `/images`).",
+			"(`GET /api/service/{id}/resources`, `/upgrade`, `/networks`). `images` is deprecated and always empty: " +
+			"the User API has no `service/{id}/images` route (use the VM ISO images of `service/{id}/vms/{vmid}/images`).",
 		Attributes: map[string]schema.Attribute{
 			"id": schema.StringAttribute{
 				Computed:            true,
@@ -98,7 +99,8 @@ func (d *serviceResourcesDataSource) Schema(_ context.Context, _ datasource.Sche
 			},
 			"images": schema.ListNestedAttribute{
 				Computed:            true,
-				MarkdownDescription: "Images available to the service.",
+				DeprecationMessage:  "Always empty: service/{id}/images is not available in the HiTechCloud User API. It will be removed in v2.",
+				MarkdownDescription: "Deprecated, always empty (the User API has no `service/{id}/images` route).",
 				NestedObject: schema.NestedAttributeObject{
 					Attributes: map[string]schema.Attribute{
 						"id":    schema.StringAttribute{Computed: true, MarkdownDescription: "Image identifier."},
@@ -167,20 +169,8 @@ func (d *serviceResourcesDataSource) Read(ctx context.Context, req datasource.Re
 			})
 		}
 	}
-	if imgs, err := d.client.ListServiceImages(ctx, serviceID); err == nil {
-		data.Images = make([]serviceImageRow, 0, len(imgs))
-		for _, item := range imgs {
-			m, ok := client.AsMap(item)
-			if !ok {
-				continue
-			}
-			data.Images = append(data.Images, serviceImageRow{
-				ID:    common.StringOrNull(client.FirstString(m, "id", "image", "file")),
-				Label: common.StringOrNull(client.FirstString(m, "label", "name", "title")),
-				OS:    common.StringOrNull(client.FirstString(m, "os", "distro", "version")),
-			})
-		}
-	}
+	// images: the User API has no service/{id}/images route; the attribute stays empty (deprecated).
+	data.Images = []serviceImageRow{}
 
 	resp.Diagnostics.Append(resp.State.Set(ctx, &data)...)
 }
