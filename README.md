@@ -1,20 +1,29 @@
+<p align="center"><img src="presentation/images/banner-en.png" alt="Terraform Provider for HiTechCloud: Describe servers, domains, DNS and storage of HiTechCloud in Terraform files"></p>
+
 # Terraform Provider for HiTechCloud
 
-This is the official [Terraform](https://www.terraform.io) provider for the
-[HiTechCloud](https://hitechcloud.vn) platform. It is built on the
-[Terraform Plugin Framework](https://developer.hashicorp.com/terraform/plugin/framework)
-and covers the HiTechCloud User API: compute (VMs), AI Factory (GPU instances,
-volumes, templates, clusters), DNS, domains, S3 storage, billing, account and
-portal utilities.
+**English** · [Tiếng Việt](README.vi.md)
 
-- **Source address:** `hitechcloudvn/hitechcloud`
-- **Registry namespace:** `registry.terraform.io/hitechcloudvn/hitechcloud` (not published yet: see [Installation](#installation))
-- **Protocol:** Terraform Plugin Protocol 6
+Terraform provider for the HiTechCloud User API, version 1.4.0, with 47 resources and 61 data sources: cloud, dedicated and GPU servers, domains, DNS, S3 storage, SSL certificates, billing and support. It suits teams that keep infrastructure in Git. You need Terraform 1.0 or newer and a personal access token; a public OTE sandbox lets you try everything without cost.
+
+**Showcase**: [features, flow, components](presentation/SHOWCASE.md) · **Overview deck**: [PowerPoint](presentation/terraform-provider-hitechcloud-en.pptx), [PDF](presentation/terraform-provider-hitechcloud-en.pdf)
+
+<p align="center"><img src="presentation/images/features-en.png" alt="What you can manage: Servers; Domains and DNS; S3 storage; AI Factory; Billing data; Import"></p>
+
+## How it works
+
+<p align="center"><img src="presentation/images/flow-en.png" alt="Write → Plan → Apply → Destroy"></p>
 
 ## Requirements
 
-- [Terraform](https://www.terraform.io/downloads.html) >= 1.0
-- [Go](https://golang.org/doc/install) >= 1.26 (for building from source)
+[![CI](https://github.com/hitechcloudvn/terraform-provider-hitechcloud/actions/workflows/ci.yml/badge.svg)](https://github.com/hitechcloudvn/terraform-provider-hitechcloud/actions/workflows/ci.yml)
+[![License](https://img.shields.io/badge/License-MPL--2.0-blue.svg)](LICENSE)
+
+- Terraform 1.0 or newer (plugin protocol 6)
+- A HiTechCloud account and a personal access token, or the public OTE demo account
+- Go 1.26 or newer, only to build from source
+
+Source address: `hitechcloudvn/hitechcloud`. The provider is built with the [Terraform Plugin Framework](https://developer.hashicorp.com/terraform/plugin/framework).
 
 ## Installation
 
@@ -89,7 +98,7 @@ export HITECHCLOUD_TOKEN="hbuat_..."
 session `token` + `refresh_token` (`HITECHCLOUD_REFRESH_TOKEN`) are still
 accepted. Never hard-code credentials in Terraform configuration.
 
-## Provider Configuration
+## Provider configuration
 
 ```terraform
 terraform {
@@ -111,7 +120,7 @@ provider "hitechcloud" {
 }
 ```
 
-### OTE sandbox
+## OTE sandbox
 
 `ote = true` points the provider at `https://ote.hitechcloud.vn/api`, which
 accepts every write (orders, payments, domain registrations, power actions)
@@ -119,7 +128,7 @@ with a consistent simulated state and **bills nothing**. A public demo account
 exists for trying the provider: `demo@ote.hitechcloud.vn` / `ote-demo-2026`.
 See [`examples/full/ote-quickstart`](examples/full/ote-quickstart).
 
-### Money
+## Money
 
 Ordering resources (`hitechcloud_service`, `hitechcloud_cloud_server`,
 `hitechcloud_dedicated_server`, `hitechcloud_gpu_server`,
@@ -131,7 +140,7 @@ my.hitechcloud.vn. The User API cannot delete a service or a domain:
 `terraform destroy` sends a **cancellation request** (domains: turns auto-renew
 off) and says so in a warning. Nothing is refunded automatically.
 
-## Usage Example
+## Usage example
 
 ```terraform
 resource "hitechcloud_dns_zone" "example" {
@@ -151,118 +160,39 @@ resource "hitechcloud_dns_record" "www" {
 
 ## Resources
 
-| Resource | Description |
-| --- | --- |
-| `hitechcloud_service` | Order any product (generic), label, billing cycle, cancel on destroy |
-| `hitechcloud_cloud_server` | Order a Cloud Server / VPS / VDS, power state, OS reinstall |
-| `hitechcloud_dedicated_server` | Order a dedicated server, power state, reinstall |
-| `hitechcloud_gpu_server` | Order a GPU server, power state |
-| `hitechcloud_storage_service` | Order S3 object storage (exposes endpoint/region) |
-| `hitechcloud_hosting` | Order web / email hosting for a domain |
-| `hitechcloud_license` | Order a software licence (exposes licence key/details) |
-| `hitechcloud_domain` | Register or transfer a domain, nameservers, registrar lock, auto-renew |
-| `hitechcloud_ssl_certificate` | Order an SSL certificate |
-| `hitechcloud_s3_access_key` | S3 access/secret key of a storage service, rotation |
-| `hitechcloud_pve_snapshot` | Snapshot of a Proxmox cloud server |
-| `hitechcloud_cloudns_record` | Record in a managed DNS (ClouDNS) zone |
-| `hitechcloud_dns_zone` | DNS zone of a hosted service |
-| `hitechcloud_dns_record` | Record inside a DNS zone |
-| `hitechcloud_domain_dns_record` | DNS record of a registered domain |
-| `hitechcloud_domain_settings` | Domain nameservers / autorenew / registrar lock / ID protection |
-| `hitechcloud_vm` | Virtual machine |
-| `hitechcloud_vm_interface` | Network interface of a VM |
-| `hitechcloud_vm_firewall_rule` | VM firewall rule |
-| `hitechcloud_service_ip` | Additional IP of a service |
-| `hitechcloud_ai_instance` | AI Factory GPU instance |
-| `hitechcloud_ai_ssh_key` | AI Factory SSH key |
-| `hitechcloud_ai_volume` | AI Factory volume |
-| `hitechcloud_ai_template` | AI Factory template |
-| `hitechcloud_ai_cluster` | AI Factory cluster |
-| `hitechcloud_s3_bucket` | S3 bucket of a storage service |
-| `hitechcloud_s3_subuser` | S3 sub-user (access key / secret key) |
-| `hitechcloud_url_shortener_link` | Shortened URL (portal) |
-| `hitechcloud_contact` | Account contact (create/update; API has no delete) |
-| `hitechcloud_ticket` | Support ticket (destroy closes it) |
-| `hitechcloud_rdns` | Reverse DNS (PTR) of a service IP |
-| `hitechcloud_dnssec_key` | DNSSEC (DS) key of a registered domain |
-| `hitechcloud_email_forwarding` | Email forwarding rule of a domain |
-| `hitechcloud_domain_forwarding` | URL forwarding (web redirect) of a domain |
-| `hitechcloud_service_autorenew` | Auto-renew flag of a service or domain |
-| `hitechcloud_vm_snapshot` | Proxmox VM snapshot |
-| `hitechcloud_vm_rdns` | **Deprecated** (no VM-level rDNS in the User API): use `hitechcloud_rdns` |
-| `hitechcloud_pve_rdns` | Reverse DNS (PTR) of a Proxmox service IP |
-| `hitechcloud_ipam_rdns` | Reverse DNS (PTR) of an IPAM address |
-| `hitechcloud_pve_backup` | Proxmox VE backup |
-| `hitechcloud_pmg_domain` | PMG mail domain protection and transport |
-| `hitechcloud_service_label` | Display label of a service |
-| `hitechcloud_service_billing_cycle` | Billing cycle of a service |
-| `hitechcloud_partner_lead` | Partner lead registration |
-| `hitechcloud_partner_payout` | Partner wallet payout request |
-| `hitechcloud_affiliate_adv_voucher` | Advanced-affiliate discount voucher |
-| `hitechcloud_domain_contact_info` | Contact information of a registered domain |
+Every name links to its page with arguments, attributes and import format.
 
-## Data Sources
+| Area | Names (prefix `hitechcloud_`) |
+|---|---|
+| Orders | [`service`](docs/resources/service.md), [`cloud_server`](docs/resources/cloud_server.md), [`dedicated_server`](docs/resources/dedicated_server.md), [`gpu_server`](docs/resources/gpu_server.md), [`storage_service`](docs/resources/storage_service.md), [`hosting`](docs/resources/hosting.md), [`license`](docs/resources/license.md), [`domain`](docs/resources/domain.md), [`ssl_certificate`](docs/resources/ssl_certificate.md) |
+| Service settings | [`service_label`](docs/resources/service_label.md), [`service_billing_cycle`](docs/resources/service_billing_cycle.md), [`service_autorenew`](docs/resources/service_autorenew.md), [`service_ip`](docs/resources/service_ip.md), [`rdns`](docs/resources/rdns.md), [`ipam_rdns`](docs/resources/ipam_rdns.md) |
+| Virtual machines | [`vm`](docs/resources/vm.md), [`vm_interface`](docs/resources/vm_interface.md), [`vm_firewall_rule`](docs/resources/vm_firewall_rule.md), [`vm_snapshot`](docs/resources/vm_snapshot.md), [`pve_snapshot`](docs/resources/pve_snapshot.md), [`pve_backup`](docs/resources/pve_backup.md), [`pve_rdns`](docs/resources/pve_rdns.md) |
+| Domains | [`domain_settings`](docs/resources/domain_settings.md), [`domain_contact_info`](docs/resources/domain_contact_info.md), [`domain_dns_record`](docs/resources/domain_dns_record.md), [`domain_forwarding`](docs/resources/domain_forwarding.md), [`email_forwarding`](docs/resources/email_forwarding.md), [`dnssec_key`](docs/resources/dnssec_key.md) |
+| DNS | [`dns_zone`](docs/resources/dns_zone.md), [`dns_record`](docs/resources/dns_record.md), [`cloudns_record`](docs/resources/cloudns_record.md) |
+| S3 storage | [`s3_bucket`](docs/resources/s3_bucket.md), [`s3_access_key`](docs/resources/s3_access_key.md), [`s3_subuser`](docs/resources/s3_subuser.md) |
+| AI Factory | [`ai_instance`](docs/resources/ai_instance.md), [`ai_ssh_key`](docs/resources/ai_ssh_key.md), [`ai_volume`](docs/resources/ai_volume.md), [`ai_template`](docs/resources/ai_template.md), [`ai_cluster`](docs/resources/ai_cluster.md) |
+| Account and partners | [`contact`](docs/resources/contact.md), [`ticket`](docs/resources/ticket.md), [`url_shortener_link`](docs/resources/url_shortener_link.md), [`pmg_domain`](docs/resources/pmg_domain.md), [`partner_lead`](docs/resources/partner_lead.md), [`partner_payout`](docs/resources/partner_payout.md), [`affiliate_adv_voucher`](docs/resources/affiliate_adv_voucher.md) |
+| Deprecated | [`vm_rdns`](docs/resources/vm_rdns.md) |
 
-| Data Source | Description |
-| --- | --- |
-| `hitechcloud_product_groups` | Service groups and product pages (from the group SDKs) |
-| `hitechcloud_group_services` | Your services in one group (compute, gpu, storage, ...) |
-| `hitechcloud_subcategories`, `hitechcloud_product` | Catalogue lookup (cycles, prices, config) |
-| `hitechcloud_order_quote` | Price quote before ordering |
-| `hitechcloud_invoice` | One invoice |
-| `hitechcloud_service_methods`, `hitechcloud_server_power` | Module routes and power state of a service |
-| `hitechcloud_license`, `hitechcloud_certificate`, `hitechcloud_ssl_products` | Licence, certificate (PEM) and SSL products |
-| `hitechcloud_s3_credentials` | S3 credentials of a storage service |
-| `hitechcloud_cloudns_zones`, `hitechcloud_cloudns_records` | Managed DNS zones and records |
-| `hitechcloud_account` | Account / billing profile |
-| `hitechcloud_contacts` | Account contacts |
-| `hitechcloud_services` | All services of the account |
-| `hitechcloud_service` | One service by id |
-| `hitechcloud_invoices` | Invoices |
-| `hitechcloud_payment_methods` | Available payment methods |
-| `hitechcloud_products` | Products of a category |
-| `hitechcloud_certificates` | SSL certificates |
-| `hitechcloud_domains` | Registered domains |
-| `hitechcloud_domain` | One domain by id or name |
-| `hitechcloud_domain_tlds` | Available TLDs |
-| `hitechcloud_dns_zones` | DNS zones of a service (with records) |
-| `hitechcloud_vms` | VMs of a service |
-| `hitechcloud_ai_instance_types` | AI instance types |
-| `hitechcloud_ai_ssh_keys` | AI SSH keys |
-| `hitechcloud_ai_volumes` | AI volumes |
-| `hitechcloud_ai_cluster_types` | AI cluster types |
-| `hitechcloud_s3_buckets` | S3 buckets of a service |
-| `hitechcloud_s3_subusers` | S3 sub-users of a service |
-| `hitechcloud_balance` | Account balance |
-| `hitechcloud_categories` | Product categories |
-| `hitechcloud_payment_fees` | Payment method fees |
-| `hitechcloud_whois` | WHOIS lookup for a domain |
-| `hitechcloud_domain_dns_types` | DNS record types supported by a domain |
-| `hitechcloud_domain_availability` | Domain availability check |
-| `hitechcloud_url_shortener_links` | Shortened URLs |
-| `hitechcloud_tickets` | Support tickets |
-| `hitechcloud_ticket_departments` | Support departments |
-| `hitechcloud_dnssec_keys` | DNSSEC keys and available flags of a domain |
-| `hitechcloud_domain_contact` | Domain contacts, EPP code, lock state |
-| `hitechcloud_pbs` | **Deprecated** (PBS routes are not in the User API; read fails with a clear error) |
-| `hitechcloud_s3_connection` | S3 connection info, credentials, usage |
-| `hitechcloud_pve` | Proxmox VE status, VMs, IPs, backups, snapshots |
-| `hitechcloud_ipam` | IPAM IPs, subnets and reverse DNS |
-| `hitechcloud_partner` | Partner profile, tiers, rate card, wallet |
-| `hitechcloud_willexpired` | Expiring services/domains and invoices |
-| `hitechcloud_account_logs` | Account activity log |
-| `hitechcloud_locations` | Supported countries and states |
-| `hitechcloud_mfa_status` | **Deprecated** (Passkey/Email MFA v2 routes are not in the User API; read fails with a clear error) |
-| `hitechcloud_notifications` | Portal notifications |
-| `hitechcloud_statuses` | Service status entries |
-| `hitechcloud_news` | News and knowledgebase categories |
-| `hitechcloud_server_stock` | Dedicated server stock |
-| `hitechcloud_service_resources` | Service resource summary and upgrade options |
-| `hitechcloud_product_config` | Order form configuration of a product |
-| `hitechcloud_affiliate` | Affiliate summary, campaigns, commissions, payouts, vouchers |
-| `hitechcloud_affiliate_adv` | Advanced affiliate profile, stats, referrals, vouchers |
+`vm_rdns` is deprecated: the User API has no reverse DNS per VM; use `rdns`. A contact can be created and updated but not deleted, and destroying a ticket closes it.
 
-## Importing Existing Resources
+## Data sources
+
+| Area | Names (prefix `hitechcloud_`) |
+|---|---|
+| Catalogue and prices | [`categories`](docs/data-sources/categories.md), [`subcategories`](docs/data-sources/subcategories.md), [`products`](docs/data-sources/products.md), [`product`](docs/data-sources/product.md), [`product_config`](docs/data-sources/product_config.md), [`product_groups`](docs/data-sources/product_groups.md), [`order_quote`](docs/data-sources/order_quote.md), [`server_stock`](docs/data-sources/server_stock.md), [`ssl_products`](docs/data-sources/ssl_products.md) |
+| Services | [`services`](docs/data-sources/services.md), [`service`](docs/data-sources/service.md), [`group_services`](docs/data-sources/group_services.md), [`service_methods`](docs/data-sources/service_methods.md), [`service_resources`](docs/data-sources/service_resources.md), [`server_power`](docs/data-sources/server_power.md), [`willexpired`](docs/data-sources/willexpired.md), [`statuses`](docs/data-sources/statuses.md), [`license`](docs/data-sources/license.md) |
+| Billing and account | [`account`](docs/data-sources/account.md), [`balance`](docs/data-sources/balance.md), [`invoices`](docs/data-sources/invoices.md), [`invoice`](docs/data-sources/invoice.md), [`payment_methods`](docs/data-sources/payment_methods.md), [`payment_fees`](docs/data-sources/payment_fees.md), [`account_logs`](docs/data-sources/account_logs.md), [`contacts`](docs/data-sources/contacts.md), [`notifications`](docs/data-sources/notifications.md), [`locations`](docs/data-sources/locations.md), [`partner`](docs/data-sources/partner.md), [`affiliate`](docs/data-sources/affiliate.md), [`affiliate_adv`](docs/data-sources/affiliate_adv.md) |
+| Domains and DNS | [`domains`](docs/data-sources/domains.md), [`domain`](docs/data-sources/domain.md), [`domain_tlds`](docs/data-sources/domain_tlds.md), [`domain_availability`](docs/data-sources/domain_availability.md), [`domain_contact`](docs/data-sources/domain_contact.md), [`domain_dns_types`](docs/data-sources/domain_dns_types.md), [`dnssec_keys`](docs/data-sources/dnssec_keys.md), [`dns_zones`](docs/data-sources/dns_zones.md), [`cloudns_zones`](docs/data-sources/cloudns_zones.md), [`cloudns_records`](docs/data-sources/cloudns_records.md), [`whois`](docs/data-sources/whois.md) |
+| Servers and network | [`vms`](docs/data-sources/vms.md), [`pve`](docs/data-sources/pve.md), [`ipam`](docs/data-sources/ipam.md) |
+| Storage and certificates | [`s3_buckets`](docs/data-sources/s3_buckets.md), [`s3_connection`](docs/data-sources/s3_connection.md), [`s3_credentials`](docs/data-sources/s3_credentials.md), [`s3_subusers`](docs/data-sources/s3_subusers.md), [`certificates`](docs/data-sources/certificates.md), [`certificate`](docs/data-sources/certificate.md) |
+| AI Factory | [`ai_instance_types`](docs/data-sources/ai_instance_types.md), [`ai_cluster_types`](docs/data-sources/ai_cluster_types.md), [`ai_ssh_keys`](docs/data-sources/ai_ssh_keys.md), [`ai_volumes`](docs/data-sources/ai_volumes.md) |
+| Support and portal | [`tickets`](docs/data-sources/tickets.md), [`ticket_departments`](docs/data-sources/ticket_departments.md), [`news`](docs/data-sources/news.md), [`url_shortener_links`](docs/data-sources/url_shortener_links.md) |
+| Deprecated | [`pbs`](docs/data-sources/pbs.md), [`mfa_status`](docs/data-sources/mfa_status.md) |
+
+`pbs` and `mfa_status` are deprecated: their routes are not in the User API and a read fails with a clear error.
+
+## Importing existing resources
 
 Resources support `terraform import` with composite IDs:
 
@@ -274,10 +204,10 @@ terraform import hitechcloud_ai_instance.gpu service_id/instance_id
 terraform import hitechcloud_s3_bucket.photos service_id/bucket_name
 ```
 
-See the resource documentation under [`docs/`](docs/) for the exact import ID
+See the resource documentation in the [provider documentation](docs/index.md) for the exact import ID
 format of every resource.
 
-## Building from Source
+## Building from source
 
 ```sh
 git clone https://github.com/hitechcloudvn/terraform-provider-hitechcloud.git
@@ -299,20 +229,14 @@ other than `ote.hitechcloud.vn`. In CI they run when the repository has the
 `HITECHCLOUD_OTE_TOKEN` or `HITECHCLOUD_OTE_USERNAME`/`HITECHCLOUD_OTE_PASSWORD`
 secrets (one login per run).
 
-## Releasing
+## Releases and signing
 
-Releases are built with [GoReleaser](https://goreleaser.com) for
-`linux/amd64`, `linux/arm64`, `darwin/amd64`, `darwin/arm64` and
-`windows/amd64`, packaged as zips with SHA256SUMS and a GPG signature
-(`terraform-registry-manifest.json`, protocol `6.0`). Pushing a `v*` tag
-triggers `.github/workflows/release.yml`.
-
-## Release Signing
+A `v*` tag starts `.github/workflows/release.yml`. [GoReleaser](https://goreleaser.com) builds ZIP files for linux/amd64, linux/arm64, darwin/amd64, darwin/arm64 and windows/amd64 with `terraform-registry-manifest.json` (protocol 6.0).
 
 Every release ships `SHA256SUMS` plus a detached GPG signature
 (`SHA256SUMS.sig`). The ASCII-armored public signing key (fingerprint
 `1CA3844693B18FA2FEABBC622F780BEC94499FD2`) is **not** committed to this
-repository — it is kept in the environment / secret store only. See
+repository; it is kept in the secret store only. See
 [`docs/guides/release-signing.md`](docs/guides/release-signing.md) for how to
 verify releases and how to configure the `GPG_PRIVATE_KEY` / `GPG_PASSPHRASE`
 (or `PASSPHRASE`) repository secrets for your own signing key. Without
@@ -322,3 +246,7 @@ Terraform Registry does not accept.
 ## License
 
 Mozilla Public License 2.0. See [LICENSE](LICENSE).
+
+## Project documents
+
+[License](LICENSE) · [Security policy](SECURITY.md) · [Contributing](CONTRIBUTING.md) · [Code of conduct](CODE_OF_CONDUCT.md) · [Support](SUPPORT.md) · [Changelog](CHANGELOG.md)
